@@ -16,6 +16,16 @@ const http = require("http");
 const { Server } = require("socket.io");
 
 const app = express();
+
+// API health-check route
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "News Infoza Backend is running successfully",
+    status: "OK"
+  });
+});
+
 const PORT = process.env.PORT || 5000;
 
 // Create HTTP server for Socket.io
@@ -60,7 +70,7 @@ app.use("/api", marketingRoutes);
 // Connect to Database & Start Server
 const startServer = async () => {
   await connectDB();
-  server.listen(PORT, () => {
+ server.listen(PORT, "0.0.0.0", () => {
     console.log(
       `🚀 Main Backend Serving API running on http://localhost:${PORT}`,
     );
