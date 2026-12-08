@@ -176,11 +176,13 @@ def run_scheduler():
         schedule.run_pending()
         time.sleep(1)
 
-if __name__ == "__main__":
-    # Start the background scheduler thread
-    scheduler_thread = threading.Thread(target=run_scheduler, daemon=True)
+
+@app.on_event("startup")
+def start_scheduler():
+    scheduler_thread = threading.Thread(
+        target=run_scheduler,
+        daemon=True
+    )
     scheduler_thread.start()
-    
-    # Run FastAPI server on port 8001
-    print("Optimizer Engine API started on port 8001.")
-    uvicorn.run("main:app", host="0.0.0.0", port=5002, reload=True)
+    print("Optimizer scheduler started.")
+
