@@ -26,7 +26,9 @@ export function ReaderProvider({ children, theme = 'light', toggleTheme }) {
     });
   }
 
-  const bookmarks = user ? user.savedArticles || [] : guest;
+  const bookmarks = user
+    ? (Array.isArray(user.savedArticles) ? user.savedArticles : [])
+    : (Array.isArray(guest) ? guest : []);
 
   async function toggleBookmark(article) {
     if (pending.current) throw new Error('A bookmark update is already in progress.');

@@ -2,14 +2,22 @@
   "expo": {
     "name": "Infroza",
     "slug": "inked-news",
+    "owner": "experia360",
     "version": "1.0.0",
+    "icon": "./src/assets/infroza-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.infroza.inked",
+      "edgeToEdgeEnabled": true
+    },
     "ios": {
       "supportsTablet": true
     },
-    "android": {
-      "edgeToEdgeEnabled": true
+    "extra": {
+      "eas": {
+        "projectId": "15f67a15-b379-445e-8518-f6543d5bcda7"
+      }
     }
   }
 }

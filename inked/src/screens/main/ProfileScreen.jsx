@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,6 @@ import {
   LogIn,
   LogOut,
   Bookmark,
-  Heart,
   Sparkles,
   Layers,
   Edit3,
@@ -25,9 +24,11 @@ import {
   HelpCircle,
   Info,
   Mail,
+  Check,
 } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useEditorialTheme } from '../../editorial/theme';
+import { categories } from '../../editorial/news';
 
 const ProfileScreen = ({ navigation, embedded }) => {
   const insets = useSafeAreaInsets();
@@ -37,11 +38,15 @@ const ProfileScreen = ({ navigation, embedded }) => {
     user,
     isAuthenticated,
     savedArticles,
-    likedArticles,
     logout,
     loginWithGoogle,
+    updateTopics,
   } = useAuth();
+  const [activeTab, setActiveTab] = useState('topics');
+  const [selectedTopics, setSelectedTopics] = useState(null);
+  const [briefingEnabled, setBriefingEnabled] = useState(true);
   const userTopics = user?.preferredTopics || ['Technology', 'Space & Science', 'Business & Markets'];
+  const topics = selectedTopics ?? userTopics;
 
   const handleSignOut = () => {
     Alert.alert(
@@ -133,18 +138,6 @@ const ProfileScreen = ({ navigation, embedded }) => {
 
                 <View style={styles.statItem}>
                   <Text style={[styles.statValue, { color: colors.ink }]}>
-                    {likedArticles.length}
-                  </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Heart size={12} color="#DC2626" />
-                    <Text style={styles.statLabel}>Liked</Text>
-                  </View>
-                </View>
-
-                <View style={[styles.statDivider, { backgroundColor: isDark ? '#333' : '#E5E5E5' }]} />
-
-                <View style={styles.statItem}>
-                  <Text style={[styles.statValue, { color: colors.ink }]}>
                     {userTopics.length}
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -153,10 +146,20 @@ const ProfileScreen = ({ navigation, embedded }) => {
                   </View>
                 </View>
               </View>
+
+              <View style={[styles.briefingRow, { borderTopColor: colors.border }]}>
+                <View><Text style={[styles.menuTitle, { color: colors.ink }]}>Morning briefing</Text><Text style={styles.menuSubtitle}>Daily digest at 7:00 AM</Text></View>
+                <TouchableOpacity accessibilityRole="switch" accessibilityState={{ checked: briefingEnabled }} onPress={() => setBriefingEnabled(value => !value)} style={[styles.briefingToggle, { backgroundColor: briefingEnabled ? colors.accent : colors.border, alignItems: briefingEnabled ? 'flex-end' : 'flex-start' }]}><View style={styles.briefingKnob} /></TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={[styles.profileTabs, { backgroundColor: colors.accentSoft }]}>
+              <TouchableOpacity onPress={() => setActiveTab('topics')} style={[styles.profileTab, activeTab === 'topics' && { backgroundColor: colors.card }]}><Sliders size={14} color={colors.accent} /><Text style={[styles.profileTabText, { color: colors.ink }]}>Topics</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setActiveTab('saved')} style={[styles.profileTab, activeTab === 'saved' && { backgroundColor: colors.card }]}><Bookmark size={14} color={colors.accent} /><Text style={[styles.profileTabText, { color: colors.ink }]}>Saved ({savedArticles.length})</Text></TouchableOpacity>
             </View>
 
             {/* My Saved Stories Section */}
-            <View style={styles.section}>
+            {activeTab === 'saved' && <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Bookmark size={16} color="#DC2626" />
@@ -219,10 +222,10 @@ const ProfileScreen = ({ navigation, embedded }) => {
                   </Text>
                 </View>
               )}
-            </View>
+            </View>}
 
             {/* Topic Preferences Customizer */}
-            <View style={styles.section}>
+            {activeTab === 'topics' && <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Sliders size={16} color="#DC2626" />
@@ -235,26 +238,30 @@ const ProfileScreen = ({ navigation, embedded }) => {
                 </TouchableOpacity>
               </View>
 
+              <Text style={[styles.menuSubtitle, { marginTop: 4 }]}>Choose topics for your recommendations and homepage mix.</Text>
               <View style={styles.topicPillsWrap}>
-                {userTopics.map((topic, idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.topicPill,
-                      {
-                        backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
-                        borderColor: isDark ? '#2C2C2E' : '#E5E5EA',
-                      },
-                    ]}
-                  >
-                    <Sparkles size={12} color="#DC2626" />
-                    <Text style={[styles.topicPillText, { color: isDark ? '#EEE' : '#333' }]}>
-                      {topic}
-                    </Text>
-                  </View>
-                ))}
+                {categories.map(([id, label]) => {
+                  const matches = topic => {
+                    const normalized = topic.toLowerCase();
+                    return normalized === id ||
+                      (id === 'space' && normalized.startsWith('space')) ||
+                      (id === 'business' && normalized.startsWith('business'));
+                  };
+                  const active = topics.some(matches);
+                  return (
+                    <TouchableOpacity
+                      key={id}
+                      onPress={() => setSelectedTopics(active ? topics.filter(topic => !matches(topic)) : [...topics, label])}
+                      style={[styles.topicPill, { backgroundColor: active ? colors.accent : colors.card, borderColor: active ? colors.accent : colors.border }]}
+                    >
+                      {active && <Check size={12} color="#FFF" />}
+                      <Text style={[styles.topicPillText, { color: active ? '#FFF' : colors.ink }]}>{label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-            </View>
+              <TouchableOpacity style={[styles.saveTopicsButton, { backgroundColor: colors.accent }]} onPress={async () => { await updateTopics(topics); setSelectedTopics(null); Alert.alert('Preferences saved', 'Your followed topics have been updated.'); }}><Text style={styles.saveTopicsText}>Save topics</Text></TouchableOpacity>
+            </View>}
 
             {/* Creator Studio & Support */}
             <View style={styles.section}>
@@ -531,6 +538,14 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     borderTopWidth: 1,
   },
+  briefingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, marginTop: 14, paddingTop: 14 },
+  briefingToggle: { width: 42, height: 25, borderRadius: 15, padding: 3, justifyContent: 'center' },
+  briefingKnob: { width: 19, height: 19, borderRadius: 10, backgroundColor: '#FFFFFF' },
+  profileTabs: { marginHorizontal: 20, marginBottom: 16, padding: 4, borderRadius: 22, flexDirection: 'row' },
+  profileTab: { flex: 1, minHeight: 38, borderRadius: 19, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  profileTabText: { fontSize: 12, fontWeight: '700' },
+  saveTopicsButton: { minHeight: 46, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
+  saveTopicsText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
   statItem: {
     alignItems: 'center',
     gap: 3,

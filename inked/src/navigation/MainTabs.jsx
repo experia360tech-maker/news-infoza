@@ -1,8 +1,12 @@
 import React, { useCallback, useState } from 'react';
-import { BackHandler, Pressable, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { Bookmark, Menu, Moon, Search, Sun, User, X } from 'lucide-react-native';
+import {
+  BookOpen, Bookmark, BriefcaseBusiness, Check, Clapperboard, Clock3, Cpu,
+  Globe2, HeartPulse, Home, Menu, Moon, Rocket, Search, Sparkles, Sun,
+  TrendingUp, Trophy, User, X,
+} from 'lucide-react-native';
 import HomeScreen from '../screens/main/HomeScreen';
 import SearchScreen from '../screens/main/SearchScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
@@ -10,7 +14,21 @@ import { IconButton, JustInStrip, Wordmark } from '../editorial/components';
 import { sections } from '../editorial/news';
 import { useEditorialTheme } from '../editorial/theme';
 
-const navigationItems = sections.slice(0, 7);
+const navigationItems = sections;
+const desktopNavigationItems = sections.slice(0, 7);
+const sectionIcons = {
+  home: Home,
+  latest: Clock3,
+  trending: TrendingUp,
+  technology: Cpu,
+  business: BriefcaseBusiness,
+  sports: Trophy,
+  entertainment: Clapperboard,
+  world: Globe2,
+  space: Rocket,
+  health: HeartPulse,
+  lifestyle: Sparkles,
+};
 
 export default function MainTabs({ navigation }) {
   const [active, setActive] = useState('home');
@@ -37,16 +55,30 @@ export default function MainTabs({ navigation }) {
     return () => subscription.remove();
   }, [active, menu]));
 
-  function navigationLinks() {
-    return navigationItems.map(([key, label]) => (
-      <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: active === key }}
-        onPress={() => select(key)} style={[styles.navLink, !horizontal && styles.menuLink, active === key && {
-          backgroundColor: horizontal ? 'transparent' : colors.accentSoft,
-          borderBottomColor: horizontal ? colors.accent : 'transparent',
-        }]}>
-        <Text style={{ color: active === key ? colors.accent : colors.muted, fontSize: 13, fontWeight: '700' }}>{label}</Text>
-      </Pressable>
-    ));
+  function navigationLinks(items, drawer = false) {
+    return items.map(([key, label]) => {
+      const selected = active === key;
+      const Icon = sectionIcons[key] || BookOpen;
+      return (
+        <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }}
+          onPress={() => select(key)} style={[
+            drawer ? styles.drawerLink : styles.navLink,
+            selected && (drawer
+              ? { backgroundColor: colors.accentSoft }
+              : { backgroundColor: 'transparent', borderBottomColor: colors.accent }),
+          ]}>
+          {drawer && (
+            <View style={[styles.drawerIcon, { backgroundColor: selected ? colors.card : colors.surface }]}>
+              <Icon size={18} color={selected ? colors.accent : colors.muted} />
+            </View>
+          )}
+          <Text style={{ color: selected ? colors.accent : colors.muted, fontSize: 14, fontWeight: selected ? '800' : '700' }}>
+            {label}
+          </Text>
+          {drawer && selected && <Check size={18} color={colors.accent} style={styles.drawerCheck} />}
+        </Pressable>
+      );
+    });
   }
 
   return (
@@ -61,7 +93,7 @@ export default function MainTabs({ navigation }) {
             <Wordmark showName={width > 370} />
           </Pressable>
         </View>
-        {horizontal && <View style={styles.tools} accessibilityLabel="Main navigation">{navigationLinks()}</View>}
+        {horizontal && <View style={styles.tools} accessibilityLabel="Main navigation">{navigationLinks(desktopNavigationItems)}</View>}
         <View style={styles.tools}>
           <IconButton icon={Search} label="Open search" onPress={() => select('search')} />
           <IconButton icon={isDark ? Sun : Moon} label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} onPress={toggleTheme} />
@@ -77,16 +109,26 @@ export default function MainTabs({ navigation }) {
         {active === 'search' ? <SearchScreen navigation={navigation} active onSelectTopic={select} />
           : active === 'profile' ? <ProfileScreen navigation={navigation} embedded />
             : <HomeScreen navigation={navigation} section={active} onSectionChange={select} />}
-        {!horizontal && menu && (
-          <>
-            <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Dismiss menu" onPress={() => setMenu(false)} />
-            <View style={[styles.menu, { backgroundColor: colors.card, borderColor: colors.border }]}
-              accessibilityLabel="Main navigation">
-              {navigationLinks()}
-            </View>
-          </>
-        )}
       </View>
+      {!horizontal && menu && (
+        <View style={styles.menuLayer}>
+          <Pressable style={styles.menuBackdrop} accessibilityRole="button" accessibilityLabel="Dismiss menu" onPress={() => setMenu(false)} />
+          <View style={[styles.drawer, { backgroundColor: colors.card, borderColor: colors.border, width: Math.min(width * 0.86, 360) }]}
+            accessibilityLabel="Main navigation">
+            <View style={styles.drawerHeader}>
+              <View>
+                <Wordmark />
+                <Text style={[styles.drawerTagline, { color: colors.muted }]}>Your daily briefing</Text>
+              </View>
+              <IconButton icon={X} label="Close menu" expanded onPress={() => setMenu(false)} />
+            </View>
+            <Text style={[styles.drawerSection, { color: colors.muted }]}>EXPLORE</Text>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.drawerLinks}>
+              {navigationLinks(navigationItems, true)}
+            </ScrollView>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -97,7 +139,14 @@ const styles = StyleSheet.create({
   brandButton: { minHeight: 44, justifyContent: 'center' },
   tools: { flexDirection: 'row', alignItems: 'center' },
   navLink: { minHeight: 44, flexGrow: 1, justifyContent: 'center', paddingHorizontal: 9, borderBottomWidth: 2, borderBottomColor: 'transparent', borderRadius: 6 },
-  menuLink: { flexBasis: '48%' },
-  menu: { position: 'absolute', top: 4, left: 12, right: 12, borderWidth: 1, borderRadius: 10,
-    padding: 8, gap: 3, flexDirection: 'row', flexWrap: 'wrap', zIndex: 10, elevation: 4 },
+  menuLayer: { ...StyleSheet.absoluteFillObject, flexDirection: 'row', zIndex: 20, elevation: 20 },
+  menuBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(17, 24, 39, 0.42)' },
+  drawer: { height: '100%', paddingHorizontal: 18, paddingTop: 16, paddingBottom: 16, borderTopRightRadius: 22, borderBottomRightRadius: 22 },
+  drawerHeader: { minHeight: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  drawerTagline: { fontSize: 12, marginTop: 4 },
+  drawerSection: { fontSize: 11, fontWeight: '800', letterSpacing: 1, marginTop: 24, marginBottom: 10, paddingHorizontal: 10 },
+  drawerLinks: { gap: 4, paddingBottom: 20 },
+  drawerLink: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 12 },
+  drawerIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
+  drawerCheck: { marginLeft: 'auto' },
 });

@@ -15,6 +15,10 @@ const navItems = [
   ['/category/business', 'Business'],
   ['/category/sports', 'Sports'],
   ['/category/entertainment', 'Entertainment'],
+  ['/category/world', 'World'],
+  ['/category/space', 'Space'],
+  ['/category/health', 'Health'],
+  ['/category/lifestyle', 'Lifestyle'],
 ];
 
 export function Wordmark() {
@@ -80,7 +84,7 @@ export default function Masthead() {
   return (
     <>
       <a href="#main-content" className="skip-link">Skip to content</a>
-      <header className={'editorial-nav' + (scrolled ? ' is-scrolled' : '')}>
+      <header className={'editorial-nav' + (scrolled ? ' is-scrolled' : '') + (menu ? ' menu-open' : '')}>
         <div className="edition-width nav-inner">
           <div className="nav-left">
             <button
@@ -103,11 +107,19 @@ export default function Masthead() {
             className={'nav-links' + (menu ? ' nav-open' : '')}
             aria-label="Main navigation"
           >
+            <div className="mobile-nav-heading">
+              <Link to="/" aria-label="Infroza home" onClick={() => setMenu(false)}><Wordmark /></Link>
+              <button type="button" className="icon-button" onClick={() => setMenu(false)} aria-label="Close menu">
+                <X size={20} />
+              </button>
+            </div>
+            <p className="mobile-nav-caption">Explore the latest stories</p>
             {navItems.map(([to, label, end]) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
+                onClick={() => setMenu(false)}
                 className={({ isActive }) => 'nav-link-item' + (isActive ? ' active' : '')}
               >
                 {({ isActive }) => (
@@ -249,6 +261,14 @@ export default function Masthead() {
           </div>
         </div>
       </header>
+      {menu && (
+        <button
+          type="button"
+          className="mobile-nav-backdrop"
+          aria-label="Close navigation"
+          onClick={() => setMenu(false)}
+        />
+      )}
       <JustInTicker />
     </>
   );
