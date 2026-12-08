@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { Routes, Route, useSearchParams } from "react-router-dom";
 import Home from "./pages/Home";
 import Writers from "./pages/Writers";
@@ -22,19 +22,16 @@ function FrontPage() {
 }
 
 export default function App() {
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem("newsontip-theme") || "light";
-  });
-
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("newsontip-theme", theme);
-  }, [theme]);
+    document.documentElement.setAttribute("data-theme", "light");
+    localStorage.setItem("newsontip-theme", "light");
+  }, []);
 
-  const toggleTheme = () => setTheme((t) => (t === "light" ? "dark" : "light"));
+  const theme = "light";
+  const toggleTheme = undefined;
 
   return (
-    <ReaderProvider theme={theme} toggleTheme={toggleTheme}>
+    <ReaderProvider theme={theme}>
       <ScrollToTop />
       <Routes>
         <Route

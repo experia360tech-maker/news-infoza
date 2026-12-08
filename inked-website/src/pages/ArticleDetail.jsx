@@ -2,16 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ExternalLink, Volume2, VolumeX } from 'lucide-react';
 import { FeedStatus, NewsLayout, SectionHeading, StoryGrid } from '../components/NewsLayout';
-import StoryCard, { StoryActions, StoryImage, StoryLink, StoryMeta } from '../components/StoryCard';
-import { categoryLabel, newsData, plainText, storyExcerpt, storyKey, storyPath, useNews } from '../editorial/news';
+import { StoryActions, StoryImage, StoryLink, StoryMeta } from '../components/StoryCard';
+import { categoryId, categoryLabel, newsData, plainText, storyExcerpt, storyKey, storyPath, useNews } from '../editorial/news';
 import { useReader } from '../editorial/reader';
 import { mainApiClient } from '../lib/axios';
 
-// Clean raw article text without dropping valid news paragraphs
 function cleanArticleText(article) {
   if (!article) return [];
-  
-  // Pick the richest available text source
+
   let rawText = '';
   if (article.detailed_description && article.detailed_description.trim().length > 0) {
     rawText = article.detailed_description;
@@ -25,17 +23,14 @@ function cleanArticleText(article) {
 
   if (!rawText || rawText.trim().length === 0) return [];
 
-  // Remove API truncation noise tags
   const sanitized = plainText(rawText)
     .replace(/\[\+?\s*\d+\s*(?:chars?|characters?)\s*\]/gi, '')
     .replace(/\[\s*\.{3}\s*\d+\s*(?:chars?|characters?)\s*\]/gi, '')
     .replace(/\s*\.{3}\s*$/, '')
     .trim();
 
-  // Split into paragraphs by newline
   let lines = sanitized.split(/\n+/).map(l => l.trim()).filter(Boolean);
-  
-  // If only 1 long block of text without newlines, split into clean readable paragraphs (3-4 sentences per paragraph)
+
   if (lines.length === 1 && lines[0].length > 300) {
     const sentences = lines[0].match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [lines[0]];
     const grouped = [];
@@ -52,7 +47,8 @@ function cleanArticleText(article) {
 
   const boilerplate = [
     /copyright©/i, /all rights reserved/i, /please abide by our community guidelines/i,
-    /^join (?:the )?conversation/i, /^share your thoughts in the comments/i, /you are logged in/i, /subscribed with another email/i, /terms & conditions/i
+    /^join (?:the )?conversation/i, /^share your thoughts in the comments/i,
+    /you are logged in/i, /subscribed with another email/i, /terms & conditions/i,
   ];
 
   const paragraphs = [];
@@ -66,9 +62,7 @@ function cleanArticleText(article) {
     if (boilerplate.some(p => p.test(line))) continue;
 
     const cleaned = line.replace(/\[\+?\s*\d+\s*(?:chars?|characters?)\s*\]/gi, '').trim();
-    if (cleaned.length > 0) {
-      paragraphs.push(cleaned);
-    }
+    if (cleaned.length > 0) paragraphs.push(cleaned);
   }
 
   return paragraphs;
@@ -85,14 +79,13 @@ function ArticleReader({ title, id, initialArticle }) {
   const [article, setArticle] = useState(initialArticle);
   const [loading, setLoading] = useState(!initialArticle && !!(title || id));
   const [error, setError] = useState(false);
-  const [tab, setTab] = useState('Related');
   const [size, setSize] = useState('regular');
   const [view, setView] = useState('full');
   const [speaking, setSpeaking] = useState(false);
+  const [progress, setProgress] = useState(0);
   const { recordRead } = useReader();
   const marked = useRef(false);
   const { stories: current, loading: currentLoading } = useNews(article ? 'feed?limit=24' : null);
-  const { stories: trending, loading: trendingLoading } = useNews(article ? 'trending?limit=8' : null);
   const paragraphs = useMemo(() => cleanArticleText(article), [article]);
   const summary = article ? storyExcerpt({ summary: article.summary, description: article.description }) : '';
   const key = article && storyKey(article);
@@ -112,8 +105,10 @@ function ArticleReader({ title, id, initialArticle }) {
         }
         const stories = await newsData('feed?limit=80', config);
         const normalized = title?.trim().toLowerCase();
-        setArticle(stories.find(story => story.headline?.trim().toLowerCase() === normalized)
-          || (normalized && stories.find(story => story.headline?.toLowerCase().includes(normalized.slice(0, 30)))));
+        setArticle(
+          stories.find(story => story.headline?.trim().toLowerCase() === normalized) ||
+            (normalized && stories.find(story => story.headline?.toLowerCase().includes(normalized.slice(0, 30))))
+        );
       } catch {
         if (!request.signal.aborted) setError(true);
       } finally {
@@ -133,6 +128,17 @@ function ArticleReader({ title, id, initialArticle }) {
 
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
+  useEffect(() => {
+    function onScroll() {
+      const doc = document.documentElement;
+      const total = doc.scrollHeight - window.innerHeight;
+      setProgress(total > 0 ? Math.min(100, Math.max(0, (window.scrollY / total) * 100)) : 0);
+    }
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   function listen() {
     if (speaking) {
       window.speechSynthesis.cancel();
@@ -145,87 +151,150 @@ function ArticleReader({ title, id, initialArticle }) {
     setSpeaking(true);
   }
 
-  if (!article) return <NewsLayout><header className="page-heading"><h1>Article</h1></header>
-    <FeedStatus loading={loading} error={error} empty="This article could not be found." />
-    {!loading && <Link className="text-link" to="/latest">Browse latest news <ArrowRight size={15} /></Link>}
-  </NewsLayout>;
+  if (!article) {
+    return (
+      <NewsLayout>
+        <header className="page-heading"><h1>Article</h1></header>
+        <FeedStatus loading={loading} error={error} empty="This article could not be found." />
+        {!loading && <Link className="text-link" to="/latest">Browse latest news <ArrowRight size={15} /></Link>}
+      </NewsLayout>
+    );
+  }
 
   const latest = current.filter(story => storyKey(story) !== key);
-  const popular = trending.filter(story => storyKey(story) !== key);
-  const related = [...latest.filter(story => categoryLabel(story) === categoryLabel(article)),
-    ...latest.filter(story => categoryLabel(story) !== categoryLabel(article))];
-  const picks = latest.filter(story => story.image_link);
-  const discovery = { Related: related, Trending: popular, 'Editor’s picks': picks, Latest: latest };
+  const related = [
+    ...latest.filter(story => categoryLabel(story) === categoryLabel(article)),
+    ...latest.filter(story => categoryLabel(story) !== categoryLabel(article)),
+  ];
   const index = current.findIndex(story => storyKey(story) === key);
   const previous = index > 0 ? current[index - 1] : index === -1 ? latest[0] : null;
   const next = index >= 0 ? current[index + 1] : latest[1];
   const minutes = Math.max(1, Math.ceil(paragraphs.join(' ').split(/\s+/).length / 200));
   const articleUrl = new URL(storyPath(article), window.location.origin).href;
   const sourceUrl = /^https?:\/\//i.test(article.link || '') ? article.link : null;
+  const catId = categoryId(article);
 
-  return <NewsLayout className="article-layout">
-    <header className="reader-heading">
-      <div className="reader-breadcrumb"><Link to="/"><ArrowLeft size={15} /> Home</Link><span>{categoryLabel(article)}</span></div>
-      <h1>{article.headline}</h1>
-      {summary && <p className="reader-deck">{summary}</p>}
-      <div className="reader-byline">
-        <StoryMeta article={article} minutes={minutes} />
-        <div className="reader-share">
-          <StoryActions article={article} />
-          <a className="text-link" href={'mailto:?subject=' + encodeURIComponent(article.headline) + '&body=' + encodeURIComponent(articleUrl)}>Email</a>
-          <a className="text-link" href={'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(articleUrl)}
-            target="_blank" rel="noreferrer">LinkedIn</a>
-        </div>
+  return (
+    <NewsLayout className="article-layout">
+      <div className="reading-progress-track" aria-hidden="true">
+        <div className="reading-progress-bar" style={{ width: progress + '%' }} />
       </div>
-    </header>
-    {article.image_link && <figure className="reader-cover">
-      <StoryImage article={article} eager />
-      {(article.image_credit || article.source) && <figcaption>{article.image_credit || article.source}</figcaption>}
-    </figure>}
-    <div className="reader-grid">
-      <article>
+
+      <header className="reader-heading">
+        <div className="reader-breadcrumb">
+          <Link to="/"><ArrowLeft size={15} /> Back to Home</Link>
+          {catId ? (
+            <Link className="category-pill subtle" to={'/category/' + catId}>{categoryLabel(article)}</Link>
+          ) : (
+            <span className="category-pill subtle">{categoryLabel(article)}</span>
+          )}
+        </div>
+        <h1>{article.headline}</h1>
+        {summary && <p className="reader-deck">{summary}</p>}
+        <div className="reader-byline">
+          <StoryMeta article={article} minutes={minutes} />
+          <div className="reader-share">
+            <StoryActions article={article} />
+            <a
+              className="text-link"
+              href={'mailto:?subject=' + encodeURIComponent(article.headline) + '&body=' + encodeURIComponent(articleUrl)}
+            >
+              Email
+            </a>
+            <a
+              className="text-link"
+              href={'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(articleUrl)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              LinkedIn
+            </a>
+          </div>
+        </div>
+      </header>
+
+      {article.image_link && (
+        <figure className="reader-cover">
+          <StoryImage article={article} eager />
+          {(article.image_credit || article.source) && (
+            <figcaption>{article.image_credit || article.source}</figcaption>
+          )}
+        </figure>
+      )}
+
+      <article className="reader-article-body">
         <div className="reader-controls">
           <div role="group" aria-label="Reading mode">
             <button aria-pressed={view === 'full'} onClick={() => setView('full')}>Full story</button>
-            <button aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Takeaways</button>
+            <button aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Key takeaways</button>
           </div>
           <div role="group" aria-label="Text size">
-            {[['small', 'A−'], ['regular', 'A'], ['large', 'A+']].map(([value, label]) =>
-              <button key={value} aria-label={value + ' text'} aria-pressed={size === value} onClick={() => setSize(value)}>{label}</button>)}
+            {[['small', 'A−'], ['regular', 'A'], ['large', 'A+']].map(([value, label]) => (
+              <button
+                key={value}
+                aria-label={value + ' text'}
+                aria-pressed={size === value}
+                onClick={() => setSize(value)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          {'speechSynthesis' in window && <button className="text-link" onClick={listen}>
-            {speaking ? <VolumeX size={17} /> : <Volume2 size={17} />} {speaking ? 'Stop' : 'Listen'}
-          </button>}
+          {'speechSynthesis' in window && (
+            <button type="button" className="text-link" onClick={listen}>
+              {speaking ? <VolumeX size={16} /> : <Volume2 size={16} />} {speaking ? 'Stop audio' : 'Listen'}
+            </button>
+          )}
         </div>
+
         <div className={'reader-prose reader-' + size}>
-          {view === 'summary' ? <p>{summary || 'A summary is unavailable for this story.'}</p>
-            : paragraphs.length ? paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)
-              : <p>Visit the publisher for the full story.</p>}
+          {view === 'summary' ? (
+            <p>{summary || 'A summary is unavailable for this story.'}</p>
+          ) : paragraphs.length ? (
+            paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)
+          ) : (
+            <p>Visit the original publisher to read the full story.</p>
+          )}
         </div>
-        {sourceUrl && <div className="reader-source">
-          <a href={sourceUrl} className="outline-button" target="_blank" rel="noreferrer">
-            Read at {article.source || 'the original source'} <ExternalLink size={15} />
-          </a>
-        </div>}
-        {(previous || next) && <nav className="reader-neighbors" aria-label="Adjacent articles">
-          {previous && <StoryLink article={previous}><span><ArrowLeft size={14} /> Previous article</span>{previous.headline}</StoryLink>}
-          {next && <StoryLink article={next}><span>Next article <ArrowRight size={14} /></span>{next.headline}</StoryLink>}
-        </nav>}
+
+        {sourceUrl && (
+          <div className="reader-source">
+            <div>
+              <p className="eyebrow">Original Publisher</p>
+              <p>Reported by <strong>{article.source || 'the publisher'}</strong>.</p>
+            </div>
+            <a href={sourceUrl} className="outline-button" target="_blank" rel="noreferrer">
+              Read at {article.source || 'source'} <ExternalLink size={15} />
+            </a>
+          </div>
+        )}
+
+        {(previous || next) && (
+          <nav className="reader-neighbors" aria-label="Adjacent articles">
+            {previous && (
+              <StoryLink article={previous}>
+                <span><ArrowLeft size={14} /> Previous</span>
+                {previous.headline}
+              </StoryLink>
+            )}
+            {next && (
+              <StoryLink article={next}>
+                <span>Next <ArrowRight size={14} /></span>
+                {next.headline}
+              </StoryLink>
+            )}
+          </nav>
+        )}
       </article>
-      <aside className="reader-aside">
-        <SectionHeading title="Trending" to="/trending" />
-        {popular.length ? popular.slice(0, 5).map((story, i) =>
-          <StoryCard variant="compact" article={story} rank={i + 1} key={storyKey(story)} />)
-          : <FeedStatus loading={trendingLoading} />}
-      </aside>
-    </div>
-    <section className="home-section">
-      <SectionHeading title="More to read" />
-      <div className="reader-controls discovery-controls" role="group" aria-label="Discover articles">
-        {Object.keys(discovery).map(label => <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}>{label}</button>)}
-      </div>
-      {discovery[tab].length ? <StoryGrid stories={discovery[tab].slice(0, 6)} />
-        : <FeedStatus loading={tab === 'Trending' ? trendingLoading : currentLoading} />}
-    </section>
-  </NewsLayout>;
+
+      <section className="reader-related">
+        <SectionHeading title="Related News" />
+        {related.length ? (
+          <StoryGrid stories={related.slice(0, 6)} />
+        ) : (
+          <FeedStatus loading={currentLoading} />
+        )}
+      </section>
+    </NewsLayout>
+  );
 }
