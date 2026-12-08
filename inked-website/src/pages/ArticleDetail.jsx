@@ -3,7 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ExternalLink, Volume2, VolumeX } from 'lucide-react';
 import { FeedStatus, NewsLayout, SectionHeading, StoryGrid } from '../components/NewsLayout';
 import { StoryActions, StoryImage, StoryLink, StoryMeta } from '../components/StoryCard';
-import { categoryId, categoryLabel, newsData, plainText, storyExcerpt, storyKey, storyPath, useNews } from '../editorial/news';
+import { categoryId, categoryLabel, newsData, plainText, storyExcerpt, storyImages, storyKey, storyPath, useNews } from '../editorial/news';
 import { useReader } from '../editorial/reader';
 import { mainApiClient } from '../lib/axios';
 
@@ -213,7 +213,7 @@ function ArticleReader({ title, id, initialArticle }) {
         </div>
       </header>
 
-      {article.image_link && (
+      {storyImages(article).length > 0 && (
         <figure className="reader-cover">
           <StoryImage article={article} eager />
           {(article.image_credit || article.source) && (

@@ -38,16 +38,17 @@ const gridVariants = {
   visible: { transition: { staggerChildren: 0.05 } },
 };
 
-export function StoryGrid({ stories }) {
+export function StoryGrid({ stories, onImageError, animateOnScroll = true }) {
   return (
     <motion.div
       className="story-grid"
       variants={gridVariants}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.08 }}
+      initial={animateOnScroll ? 'hidden' : false}
+      animate={animateOnScroll ? undefined : 'visible'}
+      whileInView={animateOnScroll ? 'visible' : undefined}
+      viewport={{ once: true }}
     >
-      {stories.map(article => <StoryCard key={storyKey(article)} article={article} />)}
+      {stories.map(article => <StoryCard key={storyKey(article)} article={article} onImageError={onImageError} />)}
     </motion.div>
   );
 }

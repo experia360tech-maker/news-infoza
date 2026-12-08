@@ -83,6 +83,7 @@ def process_pending_articles():
             "description": description,
             "detailed_description": detailed_description,
             "image_link": article.get('image_link'),
+            "image_links": article.get('image_links', []),
             "link": link,
             "source": article.get('source'),
             "date": article.get('date'),

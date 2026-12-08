@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { FeedStatus, NewsLayout, StoryGrid } from '../components/NewsLayout';
 import StoryCard from '../components/StoryCard';
-import { categories, newsData, storyKey, storyMatches, useNews } from '../editorial/news';
+import { categories, newsData, storyImages, storyKey, storyMatches, useNews } from '../editorial/news';
 
 const descriptions = {
   world: 'International reporting, diplomacy and global affairs.',
@@ -49,9 +49,10 @@ export default function Category({ mode = 'category' }) {
 
 function Trending() {
   const { stories, loading, error, retry } = useNews('trending?limit=18');
+  const pictured = stories.filter(article => storyImages(article).length > 0);
   return (
-    <section className="feed-page">
-      {stories.length ? <StoryGrid stories={stories} /> : <FeedStatus loading={loading} error={error} retry={retry} />}
+    <section className="feed-page pictured-feed">
+      {pictured.length ? <StoryGrid stories={pictured} /> : <FeedStatus loading={loading} error={error} retry={retry} />}
     </section>
   );
 }
@@ -66,8 +67,8 @@ function PagedStories({ mode, category, query }) {
   useEffect(() => {
     if (!loading || (isSearch && !query)) return;
     const request = new AbortController();
-    const limit = isSearch ? 80 : 30;
-    const params = new URLSearchParams({ page: loading, limit });
+    const limit = isSearch ? 80 : mode === 'latest' ? 60 : 30;
+    const params = new URLSearchParams({ page: loading, limit, withImages: 'true' });
     if (category) params.set('category', category);
     newsData('feed?' + params, { signal: request.signal })
       .then(batch => {
@@ -85,7 +86,7 @@ function PagedStories({ mode, category, query }) {
         setLoading(0);
       });
     return () => request.abort();
-  }, [category, isSearch, query, loading]);
+  }, [category, isSearch, mode, query, loading]);
 
   useEffect(() => {
     if (mode !== 'latest' || loading || error || !result.more || !sentinel.current || !window.IntersectionObserver) return;
@@ -103,13 +104,15 @@ function PagedStories({ mode, category, query }) {
     return <FeedStatus empty="Enter a headline, topic or publisher in the search bar." />;
   }
 
-  const stories = isSearch ? result.stories.filter(article => storyMatches(article, query)) : result.stories;
+  const stories = result.stories.filter(article =>
+    storyImages(article).length > 0 && (!isSearch || storyMatches(article, query))
+  );
   const featured = mode === 'category' ? stories[0] : null;
 
   return (
-    <section className="feed-page">
+    <section className="feed-page pictured-feed">
       {featured && <StoryCard article={featured} variant="feature" heading="h2" />}
-      <StoryGrid stories={featured ? stories.slice(1) : stories} />
+      <StoryGrid stories={featured ? stories.slice(1) : stories} animateOnScroll={mode !== 'latest'} />
       {(!stories.length || error || loading > 1) && (
         <FeedStatus
           loading={!!loading}
@@ -119,7 +122,7 @@ function PagedStories({ mode, category, query }) {
               ? 'No matches in the stories searched so far.'
               : isSearch
               ? 'No matching stories.'
-              : 'No stories in this section.'
+              : 'No stories with images in this section.'
           }
         />
       )}

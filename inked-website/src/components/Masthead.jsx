@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bookmark, Menu, Newspaper, Search, User, X } from 'lucide-react';
+import { Bookmark, Menu, Search, User, X } from 'lucide-react';
 import { categoryLabel, storyKey, storyMatches, useNews } from '../editorial/news';
 import { useReader } from '../editorial/reader';
-import { StoryLink } from './StoryCard';
+import { StoryImage, StoryLink } from './StoryCard';
 import JustInTicker from './JustInTicker';
 
 const navItems = [
@@ -200,11 +200,7 @@ export default function Masthead() {
                       <li key={storyKey(article)}>
                         <StoryLink article={article}>
                           <span className="search-suggestion-thumb">
-                            {article.image_link ? (
-                              <img src={article.image_link} alt="" loading="lazy" />
-                            ) : (
-                              <span className="story-image-fallback"><Newspaper size={14} /></span>
-                            )}
+                            <StoryImage article={article} />
                           </span>
                           <span>
                             <span className="search-suggestion-meta">

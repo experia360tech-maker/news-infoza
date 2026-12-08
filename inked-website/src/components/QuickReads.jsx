@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Clock3, X, Zap } from 'lucide-react';
-import { categoryLabel, readMinutes, storyExcerpt, storyKey } from '../editorial/news';
+import { categoryLabel, readMinutes, storyExcerpt, storyImages, storyKey } from '../editorial/news';
 import { StoryActions, StoryImage, StoryLink, StoryMeta } from './StoryCard';
 
 export default function QuickReads({ stories }) {
@@ -75,7 +75,7 @@ export default function QuickReads({ stories }) {
         {active && (
           <>
             <StoryMeta article={active} />
-            {active.image_link && (
+            {storyImages(active).length > 0 && (
               <div className="quick-dialog-image">
                 <StoryImage article={active} eager />
               </div>

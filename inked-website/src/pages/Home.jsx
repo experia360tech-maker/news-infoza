@@ -5,7 +5,11 @@ import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from
 import { NewsLayout, FeedStatus, SectionHeading, StoryGrid } from '../components/NewsLayout';
 import { StoryActions, StoryImage, StoryLink, StoryMeta } from '../components/StoryCard';
 import { cardVariants } from '../editorial/motion';
-import { categoryId, categoryLabel, newsData, storyExcerpt, storyKey, useNews } from '../editorial/news';
+import { categoryId, categoryLabel, newsData, storyExcerpt, storyImages, storyKey, useNews } from '../editorial/news';
+
+const HOME_FEED_PAGE_SIZE = 30;
+const LATEST_STEP = 12;
+const HOME_FEED = `feed?limit=${HOME_FEED_PAGE_SIZE}&withImages=true`;
 
 const exploreCategories = [
   { id: 'technology', feedKey: 'technology', label: 'Technology', sub: 'AI, software & hardware' },
@@ -53,13 +57,16 @@ function useExploreImages(active) {
 }
 
 export default function Home() {
-  const { stories: initialStories, loading, error, retry } = useNews('feed?limit=30');
-  const { stories: trending } = useNews('trending?limit=6');
+  const { stories: initialStories, loading, error, retry } = useNews(HOME_FEED);
+  const { stories: trendingImages } = useNews('trending?limit=24');
+  const trending = trendingImages.slice(0, 6);
 
   const [extraStories, setExtraStories] = useState([]);
   const [page, setPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMorePages, setHasMorePages] = useState(true);
+  const [latestCount, setLatestCount] = useState(LATEST_STEP);
+  const [loadMoreError, setLoadMoreError] = useState(false);
 
   const [leadIndex, setLeadIndex] = useState(0);
   const [failedImages, setFailedImages] = useState([]);
@@ -79,39 +86,41 @@ export default function Home() {
 
   const allStories = distinctStories([...initialStories, ...extraStories]);
   const featuredPool = distinctStories([...trending, ...allStories]);
-  const pictured = featuredPool.filter(
-    article => /^https?:\/\//i.test(article.image_link || '') && !failedImages.includes(article.image_link)
-  );
-  const heroPool = (pictured.length ? pictured : featuredPool).slice(0, 5);
+  const hasImage = article =>
+    storyImages(article).some(url => !failedImages.includes(url));
+  const pictured = featuredPool.filter(hasImage);
+  const heroPool = pictured.slice(0, 5);
   const activeLeadIdx = heroPool.length ? leadIndex % heroPool.length : 0;
   const lead = heroPool[activeLeadIdx];
 
-  const remaining = featuredPool.filter(article => storyKey(article) !== (lead && storyKey(lead)));
-  const leadCategory = lead && categoryLabel(lead);
-  const leftStories = distinctStories([
-    ...pictured.filter(article => storyKey(article) !== (lead && storyKey(lead)) && categoryLabel(article) !== leadCategory),
-    ...remaining,
-  ]).slice(0, 4);
-
-  const usedInHero = new Set([lead, ...leftStories].filter(Boolean).map(storyKey));
+  const leadKey = lead && storyKey(lead);
   const trendingList = (trending.length ? trending : allStories)
-    .filter(article => !usedInHero.has(storyKey(article)))
+    .filter(article => storyKey(article) !== leadKey)
     .slice(0, 5);
 
   const trendingKeys = new Set(trendingList.map(storyKey));
-  const latestPool = allStories.filter(
-    article => !usedInHero.has(storyKey(article)) && !trendingKeys.has(storyKey(article))
-  );
-  const latestStories = latestPool.slice(0, 6 + extraStories.length);
+  const isLatestCandidate = article =>
+    hasImage(article) && storyKey(article) !== leadKey && !trendingKeys.has(storyKey(article));
+  const latestFeed = allStories.filter(isLatestCandidate);
+  const latestPool = latestFeed.length >= LATEST_STEP
+    ? latestFeed
+    : distinctStories([...latestFeed, ...trendingImages.filter(isLatestCandidate)]).slice(0, LATEST_STEP);
+  const latestStories = latestPool.slice(0, latestCount);
+  const hasMore = latestPool.length > latestCount ||
+    (initialStories.length === HOME_FEED_PAGE_SIZE && hasMorePages);
   const latestKeys = new Set(latestStories.map(storyKey));
 
-  const editorsPicks = remaining
+  function markImageFailed(image) {
+    setFailedImages(previous => previous.includes(image) ? previous : [...previous, image]);
+  }
+
+  const editorsPicks = featuredPool
     .filter(
       article =>
-        !usedInHero.has(storyKey(article)) &&
+        storyKey(article) !== leadKey &&
         !trendingKeys.has(storyKey(article)) &&
         !latestKeys.has(storyKey(article)) &&
-        /^https?:\/\//i.test(article.image_link || '')
+        hasImage(article)
     )
     .slice(0, 4);
 
@@ -123,15 +132,21 @@ export default function Home() {
 
   async function loadMore() {
     if (loadingMore || !hasMore) return;
+    setLoadMoreError(false);
+    if (latestPool.length > latestCount) {
+      setLatestCount(count => count + LATEST_STEP);
+      return;
+    }
     setLoadingMore(true);
     try {
       const nextPage = page + 1;
-      const batch = await newsData(`feed?page=${nextPage}&limit=12`);
+      const batch = await newsData(`${HOME_FEED}&page=${nextPage}`);
       setExtraStories(prev => distinctStories([...prev, ...batch]));
       setPage(nextPage);
-      if (batch.length < 12) setHasMore(false);
+      if (batch.length < HOME_FEED_PAGE_SIZE) setHasMorePages(false);
+      setLatestCount(count => count + LATEST_STEP);
     } catch {
-      // Keep existing feed intact on transient error
+      setLoadMoreError(true);
     } finally {
       setLoadingMore(false);
     }
@@ -142,7 +157,6 @@ export default function Home() {
   return (
     <NewsLayout className="home-layout">
       <div className="home-container">
-        {/* Pressra-Style 3-Column Editorial Front Grid */}
         {!lead ? (
           <FeedStatus loading={loading} error={error} retry={retry} />
         ) : (
@@ -153,44 +167,8 @@ export default function Home() {
             onPointerEnter={() => setLeadInteracting(true)}
             onPointerLeave={() => setLeadInteracting(false)}
           >
-            {/* Left Column: 1 featured thumbnail story + 3 headline stories */}
-            <div className="pressra-left-col">
-              {leftStories.map((article, idx) => {
-                const catId = categoryId(article);
-                const excerpt = idx === 0 ? storyExcerpt(article) : '';
-                return (
-                  <article className="pressra-left-item" key={storyKey(article)}>
-                    {idx === 0 && (
-                      <StoryLink article={article} aria-label={article.headline}>
-                        <StoryImage
-                          article={article}
-                          eager
-                          onImageError={image =>
-                            setFailedImages(prev => (prev.includes(image) ? prev : [...prev, image]))
-                          }
-                        />
-                      </StoryLink>
-                    )}
-                    {catId ? (
-                      <Link className="eyebrow" to={'/category/' + catId}>
-                        {categoryLabel(article)}
-                      </Link>
-                    ) : (
-                      <span className="eyebrow">{categoryLabel(article)}</span>
-                    )}
-                    <h3>
-                      <StoryLink article={article}>{article.headline}</StoryLink>
-                    </h3>
-                    {excerpt && <p className="pressra-left-excerpt">{excerpt}</p>}
-                    <StoryMeta article={article} />
-                  </article>
-                );
-              })}
-            </div>
-
-            {/* Center Column: The Big Story */}
             <article className="pressra-center-col">
-              <div className="pressra-center-media">
+              {hasImage(lead) && <div className="pressra-center-media">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={storyKey(lead)}
@@ -205,16 +183,14 @@ export default function Home() {
                       <StoryImage
                         article={lead}
                         eager
-                        onImageError={image =>
-                          setFailedImages(prev => (prev.includes(image) ? prev : [...prev, image]))
-                        }
+                        onImageError={markImageFailed}
                       />
                     </StoryLink>
                   </motion.div>
                 </AnimatePresence>
-              </div>
+              </div>}
 
-              {(lead.image_credit || lead.source) && (
+              {hasImage(lead) && (lead.image_credit || lead.source) && (
                 <p className="pressra-caption">{lead.image_credit || lead.source}</p>
               )}
 
@@ -277,7 +253,6 @@ export default function Home() {
               </div>
             </article>
 
-            {/* Right Column: Trending Now (Pressra numbered list) */}
             <aside className="pressra-right-col" aria-labelledby="trending-sidebar-heading">
               <div className="pressra-trending-head">
                 <div className="pressra-trending-head-top">
@@ -316,8 +291,8 @@ export default function Home() {
         )}
 
         {/* The Latest (Pressra Screenshot 2) */}
-        {latestStories.length > 0 && (
-          <motion.section {...sectionReveal} aria-labelledby="latest-heading">
+        {!loading && !error && (
+          <motion.section {...sectionReveal} viewport={{ once: true }} aria-labelledby="latest-heading">
             <div className="pressra-section-header">
               <div className="pressra-section-header-copy">
                 <span className="pressra-kicker">
@@ -331,7 +306,11 @@ export default function Home() {
                 View all <ArrowUpRight size={15} />
               </Link>
             </div>
-            <StoryGrid stories={latestStories} />
+            {latestStories.length ? (
+              <StoryGrid stories={latestStories} onImageError={markImageFailed} />
+            ) : (
+              <FeedStatus empty="No stories with available images yet." />
+            )}
             {hasMore && (
               <div className="feed-more">
                 <button
@@ -340,7 +319,7 @@ export default function Home() {
                   disabled={loadingMore}
                   onClick={loadMore}
                 >
-                  {loadingMore ? 'Loading stories…' : 'Load more stories'}
+                  {loadingMore ? 'Loading stories…' : loadMoreError ? 'Try again' : 'Load more stories'}
                 </button>
               </div>
             )}
