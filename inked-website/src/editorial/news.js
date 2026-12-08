@@ -32,6 +32,29 @@ export function categoryId(article) {
 }
 
 export const storyKey = article => article.link || article.headline;
+
+export function storyImages(article) {
+  const candidates = [article.image_link, ...(Array.isArray(article.image_links) ? article.image_links : [])];
+  for (const content of [article.description, article.detailed_description]) {
+    if (!/<img\b/i.test(content || '')) continue;
+    const template = document.createElement('template');
+    template.innerHTML = content;
+    for (const img of template.content.querySelectorAll('img')) {
+      candidates.push(img.getAttribute('data-src'), img.getAttribute('src'));
+    }
+  }
+  const images = new Set();
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || !candidate.trim()) continue;
+    try {
+      const url = new URL(candidate, article.link || window.location.href);
+      if (['http:', 'https:'].includes(url.protocol)) images.add(url.href);
+    } catch {
+      // Skip malformed image URLs.
+    }
+  }
+  return [...images];
+}
 export const storyPath = article => {
   const title = encodeURIComponent(article.headline);
   return '/article/' + title + (article._id ? '?id=' + encodeURIComponent(article._id) : '');

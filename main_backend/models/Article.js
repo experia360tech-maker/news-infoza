@@ -5,6 +5,7 @@ const ArticleSchema = new mongoose.Schema({
   description: String,
   detailed_description: String,
   image_link: String,
+  image_links: { type: [String], default: undefined },
   link: { type: String, unique: true, required: true },
   source: String,
   date: String,

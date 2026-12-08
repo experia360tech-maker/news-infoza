@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Bookmark, Check, Newspaper, Share2 } from 'lucide-react';
-import { categoryId, categoryLabel, readMinutes, storyExcerpt, storyKey, storyPath } from '../editorial/news';
+import { Bookmark, Check, Share2 } from 'lucide-react';
+import { categoryId, categoryLabel, readMinutes, storyExcerpt, storyImages, storyKey, storyPath } from '../editorial/news';
 import { cardVariants } from '../editorial/motion';
 import { useReader } from '../editorial/reader';
 
@@ -11,27 +11,20 @@ export function StoryLink({ article, children, ...props }) {
 }
 
 export function StoryImage({ article, eager, onImageError }) {
-  const [failed, setFailed] = useState(null);
-  const image = article.image_link;
-  const fallbackLabel = article.source || categoryLabel(article) || 'Infroza';
+  const [failed, setFailed] = useState([]);
+  const image = storyImages(article).find(url => !failed.includes(url));
+  if (!image) return null;
   return (
     <span className="story-image">
-      {image && image !== failed ? (
-        <img
-          src={image}
-          alt={article.image_alt || ''}
-          loading={eager ? 'eager' : 'lazy'}
-          onError={() => {
-            setFailed(image);
-            onImageError?.(image);
-          }}
-        />
-      ) : (
-        <span className="story-image-fallback" aria-label="Photo unavailable" role="img">
-          <Newspaper size={20} strokeWidth={1.6} />
-          <span>{fallbackLabel}</span>
-        </span>
-      )}
+      <img
+        src={image}
+        alt=""
+        loading={eager ? 'eager' : 'lazy'}
+        onError={() => {
+          setFailed(previous => [...previous, image]);
+          onImageError?.(image);
+        }}
+      />
     </span>
   );
 }

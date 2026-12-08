@@ -108,6 +108,17 @@ class RssSpider(scrapy.Spider):
 
     def parse_article(self, response):
         item = response.meta['item']
+        candidates = response.css(
+            'meta[property="og:image"]::attr(content), '
+            'meta[name="twitter:image"]::attr(content), '
+            'article img::attr(data-src), article img::attr(src)'
+        ).getall()
+        images = dict.fromkeys(
+            response.urljoin(url.strip()) for url in candidates if url.strip()
+        )
+        images = [url for url in images if url.startswith(('https://', 'http://'))]
+        item['image_link'] = item['image_link'] or next(iter(images), '')
+        item['image_links'] = [url for url in images if url != item['image_link']][:5]
         # Extract paragraph text
         paragraphs = response.xpath('//article//p//text() | //main//p//text() | //p//text()').getall()
         text = ' '.join([p.strip() for p in paragraphs if p.strip()])

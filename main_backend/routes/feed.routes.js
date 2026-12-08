@@ -66,6 +66,18 @@ router.get("/feed", async (req, res) => {
       query.source = { $regex: new RegExp(category, "i") };
     }
 
+    if (req.query.withImages === "true") {
+      const imageUrl = /^https?:\/\/[^/\s]+/i;
+      query.$and = [{
+        $or: [
+          { image_link: imageUrl },
+          { image_links: imageUrl },
+          { description: /<img\b/i },
+          { detailed_description: /<img\b/i },
+        ],
+      }];
+    }
+
     const articles = await Article.find(query)
       .sort({ _id: -1 })
       .skip(skip)
