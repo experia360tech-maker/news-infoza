@@ -11,6 +11,7 @@ import OnboardingCarousel from '../screens/onboarding/OnboardingCarousel';
 // Core Screens (Not in Tabs)
 import ArticleDetailScreen from '../screens/main/ArticleDetailScreen';
 import CategoryFeedScreen from '../screens/main/CategoryFeedScreen';
+import SavedScreen from '../screens/main/SavedScreen';
 
 // Creator Screens
 import CreatorDashboardScreen from '../screens/creator/CreatorDashboardScreen';
@@ -38,6 +39,7 @@ const RootNavigator = () => {
       {/* Article Detail */}
       <Stack.Screen name="ArticleDetail" component={ArticleDetailScreen} />
       <Stack.Screen name="CategoryFeed" component={CategoryFeedScreen} />
+      <Stack.Screen name="SavedArticles" component={SavedScreen} />
 
       {/* Creator Flow */}
       <Stack.Screen

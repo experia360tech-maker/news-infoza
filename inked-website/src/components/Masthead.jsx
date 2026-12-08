@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bookmark, Menu, Search, User, X } from 'lucide-react';
+import { Bookmark, Menu, Moon, Search, Sun, User, X } from 'lucide-react';
 import { categoryLabel, storyKey, storyMatches, useNews } from '../editorial/news';
 import { useReader } from '../editorial/reader';
 import { StoryImage, StoryLink } from './StoryCard';
@@ -21,7 +21,7 @@ export function Wordmark() {
   return (
     <span className="wordmark">
       <span className="wordmark-mark" aria-hidden="true" />
-      Infroza
+      <span className="wordmark-name">Infroza</span>
     </span>
   );
 }
@@ -64,7 +64,7 @@ export default function Masthead() {
   function openSearch() {
     setSearchOpen(true);
     setFocused(true);
-    requestAnimationFrame(() => searchInputRef.current?.focus());
+    searchInputRef.current?.focus();
   }
 
   function submitSearch(event) {
@@ -156,6 +156,7 @@ export default function Masthead() {
                   >
                     <input
                       ref={searchInputRef}
+                      autoFocus
                       aria-label="Search stories"
                       type="search"
                       value={input}
@@ -174,7 +175,7 @@ export default function Masthead() {
                   <motion.button
                     key="search-trigger"
                     type="button"
-                    className="icon-button"
+                    className="icon-button nav-search-trigger"
                     onClick={openSearch}
                     aria-label="Open search"
                     title="Search"
@@ -183,12 +184,13 @@ export default function Masthead() {
                     exit={{ opacity: 0 }}
                   >
                     <Search size={18} />
+                    <span>Search</span>
                   </motion.button>
                 )}
               </AnimatePresence>
 
               <AnimatePresence>
-                {searchOpen && focused && suggestions.length > 0 && (
+                {searchOpen && focused && input.trim() && (
                   <motion.ul
                     className="search-suggestions"
                     initial={{ opacity: 0, y: 6 }}
@@ -196,6 +198,7 @@ export default function Masthead() {
                     exit={{ opacity: 0, y: 4 }}
                     transition={{ duration: 0.16 }}
                   >
+                    {!suggestions.length && <li className="search-suggestions-empty">No matching suggestions. Press Enter to search more stories.</li>}
                     {suggestions.map(article => (
                       <li key={storyKey(article)}>
                         <StoryLink article={article}>
@@ -217,6 +220,16 @@ export default function Masthead() {
               </AnimatePresence>
             </div>
 
+            <button
+              type="button"
+              className="icon-button"
+              onClick={reader?.toggleTheme}
+              aria-label="Dark mode"
+              aria-pressed={reader?.theme === 'dark'}
+              title={reader?.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {reader?.theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
             <Link to="/bookmarks" className="icon-button" aria-label="Bookmarks" title="Bookmarks">
               <Bookmark size={18} />
               {bookmarks.length > 0 && (

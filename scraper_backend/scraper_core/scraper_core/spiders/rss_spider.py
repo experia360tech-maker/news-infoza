@@ -99,32 +99,51 @@ class RssSpider(scrapy.Spider):
                     url=link,
                     callback=self.parse_article,
                     meta={'item': item},
-                    errback=lambda f: (setattr(f.request.meta['item'], 'detailed_description', f.request.meta['item']['description']),),
+                    errback=self.use_feed_entry,
                     dont_filter=True,
                 )
             else:
-                item['detailed_description'] = description
                 yield item
 
     def parse_article(self, response):
         item = response.meta['item']
-        candidates = response.css(
+        preview = response.css(
+            'meta[name="description"]::attr(content), meta[property="og:description"]::attr(content)'
+        ).get()
+        if preview and preview.strip():
+            item['summary'] = preview.strip()
+        previews = response.css(
+            'meta[property="og:image:secure_url"]::attr(content), '
             'meta[property="og:image"]::attr(content), '
-            'meta[name="twitter:image"]::attr(content), '
+            'meta[name="twitter:image"]::attr(content)'
+        ).getall()
+        inline_images = response.css(
             'article img::attr(data-src), article img::attr(src)'
         ).getall()
+        candidates = [*previews, item['image_link'], *inline_images]
         images = dict.fromkeys(
             response.urljoin(url.strip()) for url in candidates if url.strip()
         )
         images = [url for url in images if url.startswith(('https://', 'http://'))]
-        item['image_link'] = item['image_link'] or next(iter(images), '')
-        item['image_links'] = [url for url in images if url != item['image_link']][:5]
-        # Extract paragraph text
-        paragraphs = response.xpath('//article//p//text() | //main//p//text() | //p//text()').getall()
-        text = ' '.join([p.strip() for p in paragraphs if p.strip()])
-        text = re.sub(r'\s+', ' ', text).strip()
+        item['image_link'] = next(iter(images), '')
+        item['image_links'] = images[1:6]
+        body = response.css('[itemprop="articleBody"], [data-articlebody]') or response.css('article, main')
+        paragraphs = body.xpath('.//p')
+        if paragraphs:
+            text = '\n\n'.join(
+                re.sub(r'\s+', ' ', paragraph.xpath('string(.)').get()).strip()
+                for paragraph in paragraphs
+            )
+        else:
+            text = re.sub(r'\s+', ' ', ' '.join(
+                body.xpath('.//text()[not(ancestor::script) and not(ancestor::style)]').getall()
+            )).strip()
 
-        item['detailed_description'] = text if len(text) > 80 else item.get('description', '')
+        item['detailed_description'] = text if len(text) > 80 else ''
+        yield item
+
+    def use_feed_entry(self, failure):
+        item = failure.request.meta['item']
         yield item
 
     @staticmethod

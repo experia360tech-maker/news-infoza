@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Routes, Route, useSearchParams } from "react-router-dom";
 import Home from "./pages/Home";
 import Writers from "./pages/Writers";
@@ -11,6 +11,7 @@ import LegalTakedown from "./pages/legal/Takedown";
 import ArticleDetail from "./pages/ArticleDetail";
 import Category from "./pages/Category";
 import ScrollToTop from "./components/ScrollToTop";
+import PageMetadata from "./components/PageMetadata";
 import AdminDashboard from "./pages/AdminDashboard";
 import { Agentation } from "agentation";
 import { ReaderProvider } from "./editorial/ReaderContext";
@@ -22,17 +23,23 @@ function FrontPage() {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem("newsontip-theme");
+    return saved === "light" || saved === "dark"
+      ? saved
+      : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  });
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", "light");
-    localStorage.setItem("newsontip-theme", "light");
-  }, []);
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("newsontip-theme", theme);
+  }, [theme]);
 
-  const theme = "light";
-  const toggleTheme = undefined;
+  const toggleTheme = () => setTheme(current => current === "dark" ? "light" : "dark");
 
   return (
-    <ReaderProvider theme={theme}>
+    <ReaderProvider theme={theme} toggleTheme={toggleTheme}>
       <ScrollToTop />
+      <PageMetadata />
       <Routes>
         <Route
           path="/"

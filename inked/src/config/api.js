@@ -7,8 +7,12 @@ export const WEBSITE_URL = PROD_URL;
 
 export const safeFetch = async (endpoint, options = {}) => {
   const url = endpoint.startsWith('http') ? endpoint : `${MAIN_BACKEND_URL}${endpoint}`;
+  const { signal, timeoutMs = 10000, ...requestOptions } = options;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  else signal?.addEventListener('abort', abort, { once: true });
+  const timeout = setTimeout(abort, timeoutMs);
   const headers = new Headers(options.headers);
 
   if (/^https?:\/\/[^/]+\.ngrok-free\.dev\//i.test(url)) {
@@ -16,8 +20,9 @@ export const safeFetch = async (endpoint, options = {}) => {
   }
 
   try {
-    return await fetch(url, { ...options, headers, signal: options.signal ?? controller.signal });
+    return await fetch(url, { ...requestOptions, headers, signal: controller.signal });
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
   }
 };
