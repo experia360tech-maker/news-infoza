@@ -1,241 +1,103 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Animated,
-  Dimensions,
-  ScrollView,
-  BackHandler,
-  useColorScheme,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, Search, User } from 'lucide-react-native';
+import React, { useCallback, useState } from 'react';
+import { BackHandler, Pressable, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-
+import { Bookmark, Menu, Moon, Search, Sun, User, X } from 'lucide-react-native';
 import HomeScreen from '../screens/main/HomeScreen';
 import SearchScreen from '../screens/main/SearchScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
+import { IconButton, JustInStrip, Wordmark } from '../editorial/components';
+import { sections } from '../editorial/news';
+import { useEditorialTheme } from '../editorial/theme';
 
-const { width } = Dimensions.get('window');
+const navigationItems = sections.slice(0, 7);
 
-const TAB_ITEMS = [
-  { name: 'Search', label: 'Discover', Icon: Search },
-  { name: 'Home', label: 'Home', Icon: Home },
-  { name: 'Profile', label: 'Profile', Icon: User },
-];
+export default function MainTabs({ navigation }) {
+  const [active, setActive] = useState('home');
+  const [menu, setMenu] = useState(false);
+  const { colors, isDark, toggleTheme } = useEditorialTheme();
+  const { width } = useWindowDimensions();
+  const horizontal = width > 1120;
 
-const TabItem = ({ item, isFocused, onPress, isDark }) => {
-  const [scaleAnim] = React.useState(() => new Animated.Value(isFocused ? 1.12 : 1));
-  const [dotAnim] = React.useState(() => new Animated.Value(isFocused ? 1 : 0));
+  function select(section) {
+    setActive(section);
+    setMenu(false);
+  }
 
-  useEffect(() => {
-    Animated.parallel([
-      Animated.spring(scaleAnim, {
-        toValue: isFocused ? 1.12 : 1,
-        friction: 6,
-        useNativeDriver: true,
-      }),
-      Animated.timing(dotAnim, {
-        toValue: isFocused ? 1 : 0,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [isFocused, scaleAnim, dotAnim]);
-
-  const { Icon } = item;
-
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      activeOpacity={0.8}
-      style={styles.tabItem}
-    >
-      <Animated.View style={[styles.iconWrap, { transform: [{ scale: scaleAnim }] }]}>
-        <Icon
-          size={22}
-          color={isFocused ? '#D32F2F' : (isDark ? '#888' : '#9E9E9E')}
-          strokeWidth={isFocused ? 2.5 : 1.8}
-        />
-      </Animated.View>
-      <Text
-        style={[
-          styles.label,
-          { color: isDark ? '#888' : '#9E9E9E' },
-          isFocused && styles.labelActive,
-        ]}
-      >
-        {item.label}
-      </Text>
-      <Animated.View
-        style={[styles.dot, { opacity: dotAnim, transform: [{ scaleX: dotAnim }] }]}
-      />
-    </TouchableOpacity>
-  );
-};
-
-const MainTabs = ({ navigation }) => {
-  const insets = useSafeAreaInsets();
-  const theme = useColorScheme();
-  const isDark = theme === 'dark';
-
-  const [activeIndex, setActiveIndex] = useState(1); // Default to Home (Index 1)
-  const scrollRef = useRef(null);
-
-  // Initialize position to Home tab on mount
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (scrollRef.current) {
-        scrollRef.current.scrollTo({ x: width, animated: false });
+  useFocusEffect(useCallback(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (menu) {
+        setMenu(false);
+        return true;
       }
-    }, 50);
-    return () => clearTimeout(timer);
-  }, []);
+      if (active === 'home') return false;
+      setActive('home');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [active, menu]));
 
-  // Hardware Back Button Handler:
-  // - If on Home tab (index 1) -> Exit app immediately.
-  // - If on Search (0) or Profile (2) -> Return to Home tab.
-  useFocusEffect(
-    useCallback(() => {
-      const onBackPress = () => {
-        if (activeIndex === 1) {
-          BackHandler.exitApp();
-          return true;
-        } else {
-          setActiveIndex(1);
-          scrollRef.current?.scrollTo({ x: width, animated: true });
-          return true;
-        }
-      };
-
-      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-      return () => subscription.remove();
-    }, [activeIndex])
-  );
-
-  const handleTabPress = (index) => {
-    setActiveIndex(index);
-    scrollRef.current?.scrollTo({ x: index * width, animated: true });
-  };
-
-  const handleMomentumScrollEnd = (e) => {
-    const offsetX = e.nativeEvent.contentOffset.x;
-    const newIndex = Math.round(offsetX / width);
-    if (newIndex !== activeIndex && newIndex >= 0 && newIndex <= 2) {
-      setActiveIndex(newIndex);
-    }
-  };
+  function navigationLinks() {
+    return navigationItems.map(([key, label]) => (
+      <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: active === key }}
+        onPress={() => select(key)} style={[styles.navLink, !horizontal && styles.menuLink, active === key && {
+          backgroundColor: horizontal ? 'transparent' : colors.accentSoft,
+          borderBottomColor: horizontal ? colors.accent : 'transparent',
+        }]}>
+        <Text style={{ color: active === key ? colors.accent : colors.muted, fontSize: 13, fontWeight: '700' }}>{label}</Text>
+      </Pressable>
+    ));
+  }
 
   return (
-    <View style={[styles.mainWrapper, { backgroundColor: isDark ? '#0D0D0D' : '#F5F5F5' }]}>
-      {/* Horizontal Swipeable Pager with nestedScrollEnabled */}
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        pagingEnabled
-        nestedScrollEnabled
-        directionalLockEnabled
-        showsHorizontalScrollIndicator={false}
-        bounces={false}
-        onMomentumScrollEnd={handleMomentumScrollEnd}
-        contentOffset={{ x: width, y: 0 }}
-        style={styles.pager}
-      >
-        {/* Tab 0: Discover / Search Screen */}
-        <View style={{ width, flex: 1 }}>
-          <SearchScreen navigation={navigation} />
+    <SafeAreaView style={[styles.screen, { backgroundColor: colors.card }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <View style={styles.tools}>
+          {!horizontal && <IconButton icon={menu ? X : Menu} label={menu ? 'Close menu' : 'Open menu'}
+            expanded={menu} onPress={() => setMenu(value => !value)} />}
+          <Pressable accessibilityRole="button" accessibilityLabel="Infroza home" style={styles.brandButton}
+            onPress={() => select('home')}>
+            <Wordmark showName={width > 370} />
+          </Pressable>
         </View>
-
-        {/* Tab 1: Home Screen */}
-        <View style={{ width, flex: 1 }}>
-          <HomeScreen navigation={navigation} />
-        </View>
-
-        {/* Tab 2: Profile Screen */}
-        <View style={{ width, flex: 1 }}>
-          <ProfileScreen navigation={navigation} />
-        </View>
-      </ScrollView>
-
-      {/* Bottom Tab Bar */}
-      <View
-        style={[
-          styles.container,
-          {
-            paddingBottom: Math.max(insets.bottom, 8),
-            backgroundColor: isDark ? '#111' : '#FFF',
-            borderTopColor: isDark ? '#222' : '#F0F0F0',
-          },
-        ]}
-      >
-        <View style={styles.bar}>
-          {TAB_ITEMS.map((item, index) => {
-            const isFocused = activeIndex === index;
-            return (
-              <TabItem
-                key={item.name}
-                item={item}
-                isFocused={isFocused}
-                onPress={() => handleTabPress(index)}
-                isDark={isDark}
-              />
-            );
-          })}
+        {horizontal && <View style={styles.tools} accessibilityLabel="Main navigation">{navigationLinks()}</View>}
+        <View style={styles.tools}>
+          <IconButton icon={Search} label="Open search" onPress={() => select('search')} />
+          <IconButton icon={isDark ? Sun : Moon} label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} onPress={toggleTheme} />
+          <IconButton icon={Bookmark} label="Bookmarks" onPress={() => {
+            setMenu(false);
+            navigation.navigate('SavedArticles');
+          }} />
+          <IconButton icon={User} label="Profile" onPress={() => select('profile')} />
         </View>
       </View>
-    </View>
+      {(active !== 'latest' || width > 640) && <JustInStrip navigation={navigation} />}
+      <View style={styles.screen}>
+        {active === 'search' ? <SearchScreen navigation={navigation} active onSelectTopic={select} />
+          : active === 'profile' ? <ProfileScreen navigation={navigation} embedded />
+            : <HomeScreen navigation={navigation} section={active} onSectionChange={select} />}
+        {!horizontal && menu && (
+          <>
+            <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Dismiss menu" onPress={() => setMenu(false)} />
+            <View style={[styles.menu, { backgroundColor: colors.card, borderColor: colors.border }]}
+              accessibilityLabel="Main navigation">
+              {navigationLinks()}
+            </View>
+          </>
+        )}
+      </View>
+    </SafeAreaView>
   );
-};
-
-export default MainTabs;
+}
 
 const styles = StyleSheet.create({
-  mainWrapper: {
-    flex: 1,
-  },
-  pager: {
-    flex: 1,
-  },
-  container: {
-    borderTopWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 12,
-  },
-  bar: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingTop: 10,
-  },
-  tabItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingBottom: 4,
-    position: 'relative',
-  },
-  iconWrap: {
-    marginBottom: 4,
-  },
-  label: {
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
-  labelActive: {
-    color: '#D32F2F',
-  },
-  dot: {
-    position: 'absolute',
-    top: -2,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#D32F2F',
-  },
+  screen: { flex: 1 },
+  header: { minHeight: 60, paddingHorizontal: 10, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brandButton: { minHeight: 44, justifyContent: 'center' },
+  tools: { flexDirection: 'row', alignItems: 'center' },
+  navLink: { minHeight: 44, flexGrow: 1, justifyContent: 'center', paddingHorizontal: 9, borderBottomWidth: 2, borderBottomColor: 'transparent', borderRadius: 6 },
+  menuLink: { flexBasis: '48%' },
+  menu: { position: 'absolute', top: 4, left: 12, right: 12, borderWidth: 1, borderRadius: 10,
+    padding: 8, gap: 3, flexDirection: 'row', flexWrap: 'wrap', zIndex: 10, elevation: 4 },
 });

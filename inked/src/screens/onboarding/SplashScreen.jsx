@@ -1,15 +1,15 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import {
   StyleSheet,
-  View,
-  Text,
   StatusBar,
   Animated,
-  Dimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Wordmark } from '../../editorial/components';
+import { useEditorialTheme } from '../../editorial/theme';
 
 const SplashScreen = ({ navigation }) => {
+  const { colors, isDark } = useEditorialTheme();
   const [logoScale] = React.useState(() => new Animated.Value(0.8));
   const [logoOpacity] = React.useState(() => new Animated.Value(0));
   const [exitOpacity] = React.useState(() => new Animated.Value(1));
@@ -42,9 +42,9 @@ const SplashScreen = ({ navigation }) => {
   }, [navigation]);
 
   return (
-    <Animated.View style={[styles.container, { opacity: exitOpacity }]}>
+    <Animated.View style={[styles.container, { opacity: exitOpacity, backgroundColor: colors.background }]}>
       <StatusBar
-        barStyle="dark-content"
+        barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor="transparent"
         translucent
       />
@@ -54,7 +54,7 @@ const SplashScreen = ({ navigation }) => {
           { opacity: logoOpacity, transform: [{ scale: logoScale }] },
         ]}
       >
-        <Text style={styles.logoText}>Inforza</Text>
+        <Wordmark />
       </Animated.View>
     </Animated.View>
   );
@@ -65,17 +65,10 @@ export default SplashScreen;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF', // Solid White Background
     justifyContent: 'center',
     alignItems: 'center',
   },
   logoWrap: { 
     alignItems: 'center', 
-  },
-  logoText: {
-    fontSize: 56,
-    fontWeight: '900',
-    color: '#000000', // Black Logo
-    letterSpacing: -2,
   },
 });

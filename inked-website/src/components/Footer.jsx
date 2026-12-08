@@ -40,6 +40,7 @@ export default function Footer() {
           <Link to="/legal/terms">Terms</Link>
           <Link to="/legal/privacy">Privacy</Link>
           <Link to="/legal/content-policy">Editorial policy</Link>
+          <span>Third-party stories are credited and linked to their original publishers.</span>
         </div>
       </div>
     </footer>

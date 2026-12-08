@@ -29,13 +29,24 @@ export function StoryImage({ article, eager, onImageError }) {
   );
 }
 
-export function StoryMeta({ article, minutes = readMinutes(article), showSource = true }) {
+const shortDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const relativeDate = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
+export function StoryMeta({ article, minutes, showSource = true, compact = false, relative = false }) {
   const author = typeof article.author === 'string' ? article.author : article.author?.name;
+  const fullDate = [article.date, article.time].filter(Boolean).join(' · ');
+  const date = (compact || relative) && article.date ? new Date(article.date) : null;
+  let published = fullDate;
+  if (date && Number.isFinite(date.getTime())) {
+    const day = 86400000;
+    const daysAgo = Math.floor(Date.now() / day) - Math.floor(date.getTime() / day);
+    published = daysAgo >= 0 && daysAgo < 7 ? relativeDate.format(-daysAgo, 'day') : shortDate.format(date);
+  }
   return (
     <div className="story-meta">
       {showSource && (author || article.source) && <span>{author || article.source}</span>}
-      {(article.date || article.time) && <span>{[article.date, article.time].filter(Boolean).join(' · ')}</span>}
-      <span>{minutes} min read</span>
+      {published && <span title={fullDate}>{published}</span>}
+      {!compact && <span>{minutes ?? readMinutes(article)} min read</span>}
     </div>
   );
 }
@@ -107,7 +118,7 @@ export function StoryActions({ article }) {
   );
 }
 
-export default function StoryCard({ article, variant = 'standard', rank, heading: Heading = 'h3', onImageError }) {
+export default function StoryCard({ article, variant = 'standard', rank, heading: Heading = 'h3', onImageError, compactMeta = false }) {
   const label = categoryLabel(article);
   const catId = categoryId(article);
   const excerpt = storyExcerpt(article);
@@ -134,7 +145,7 @@ export default function StoryCard({ article, variant = 'standard', rank, heading
         <Heading><StoryLink article={article}>{article.headline}</StoryLink></Heading>
         {excerpt && variant !== 'compact' && <p className="story-excerpt">{excerpt}</p>}
         <div className="story-card-bottom">
-          <StoryMeta article={article} />
+          <StoryMeta article={article} compact={compactMeta} relative />
           <StoryActions article={article} />
         </div>
       </div>

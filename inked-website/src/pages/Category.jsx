@@ -19,29 +19,47 @@ const descriptions = {
 
 export default function Category({ mode = 'category' }) {
   const { id } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const isLatest = mode === 'latest';
   const query = (params.get('q') || '').trim();
   const category = id?.toLowerCase();
-  const apiCategory = category === 'politics' ? 'world' : category;
+  const topic = params.get('topic');
+  const latestTopic = categories.find(([key]) => key === topic)?.[0] || '';
+  const apiCategory = isLatest ? latestTopic : category === 'politics' ? 'world' : category;
   const label =
     category === 'politics'
       ? 'Politics'
       : categories.find(([key]) => key === category)?.[1] || id;
 
   return (
-    <NewsLayout>
+    <NewsLayout className={isLatest ? 'latest-layout' : ''}>
       <header className="page-heading">
-        <Link className="eyebrow" to="/"><ArrowLeft size={13} /> Home</Link>
+        {!isLatest && <Link className="eyebrow" to="/"><ArrowLeft size={13} /> Home</Link>}
         <h1>
           {{ category: label, latest: 'Latest News', trending: 'Trending News', search: 'Search Results' }[mode]}
         </h1>
         {mode === 'category' && descriptions[category] && <p>{descriptions[category]}</p>}
         {mode === 'search' && query && <p>Stories matching “{query}”</p>}
+        {isLatest && (
+          <div className="latest-topics" role="group" aria-label="Filter latest news by topic">
+            {[[ '', 'All'], ...categories].map(([key, name]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={latestTopic === key}
+                onClick={() => setParams(key ? { topic: key } : {})}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
       {mode === 'trending' ? (
         <Trending />
       ) : (
-        <PagedStories key={mode + (apiCategory || query)} mode={mode} category={apiCategory} query={query} />
+        <PagedStories key={JSON.stringify([mode, apiCategory, query])}
+          mode={mode} category={apiCategory} query={query} />
       )}
     </NewsLayout>
   );
@@ -112,7 +130,7 @@ function PagedStories({ mode, category, query }) {
   return (
     <section className="feed-page pictured-feed">
       {featured && <StoryCard article={featured} variant="feature" heading="h2" />}
-      <StoryGrid stories={featured ? stories.slice(1) : stories} animateOnScroll={mode !== 'latest'} />
+      <StoryGrid stories={featured ? stories.slice(1) : stories} animateOnScroll={mode !== 'latest'} compactMeta={mode === 'latest'} />
       {(!stories.length || error || loading > 1) && (
         <FeedStatus
           loading={!!loading}

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
@@ -38,7 +39,7 @@ const gridVariants = {
   visible: { transition: { staggerChildren: 0.05 } },
 };
 
-export function StoryGrid({ stories, onImageError, animateOnScroll = true }) {
+export function StoryGrid({ stories, onImageError, animateOnScroll = true, compactMeta = false }) {
   return (
     <motion.div
       className="story-grid"
@@ -48,7 +49,7 @@ export function StoryGrid({ stories, onImageError, animateOnScroll = true }) {
       whileInView={animateOnScroll ? 'visible' : undefined}
       viewport={{ once: true }}
     >
-      {stories.map(article => <StoryCard key={storyKey(article)} article={article} onImageError={onImageError} />)}
+      {stories.map(article => <StoryCard key={storyKey(article)} article={article} onImageError={onImageError} compactMeta={compactMeta} />)}
     </motion.div>
   );
 }
@@ -70,11 +71,40 @@ export function FeedSkeleton({ count = 3 }) {
 }
 
 export function FeedStatus({ loading, error, retry, empty = 'No stories available.' }) {
-  if (loading) return <FeedSkeleton count={6} />;
+  const [slow, setSlow] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
+  if (loading && online) return (
+    <>
+      {slow && <p className="feed-loading-message" role="status">The news server may be waking up. Give it a moment to load your stories.</p>}
+      <FeedSkeleton count={6} />
+    </>
+  );
   return (
     <div className="feed-status">
-      <p role={error ? 'alert' : undefined}>{error ? 'Stories are temporarily unavailable.' : empty}</p>
-      {retry && <button type="button" className="outline-button" onClick={retry}>Try again</button>}
+      <p role={error || !online ? 'alert' : undefined}>
+        {!online ? 'You’re offline. Reconnect to load stories.' : error ? 'Stories are temporarily unavailable.' : empty}
+      </p>
+      {retry && <button type="button" className="outline-button" onClick={retry} disabled={!online}>Try again</button>}
     </div>
   );
 }

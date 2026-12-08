@@ -90,6 +90,8 @@ def process_pending_articles():
             "time": article.get('time'),
             "published": True
         }
+        if article.get('summary'):
+            serving_article['summary'] = article['summary']
         
         if ai_active:
             try:
@@ -106,6 +108,7 @@ def process_pending_articles():
                 
                 if ai_result["moderation_status"] == "Clean":
                     serving_article["description"] = ai_result["summary"]
+                    serving_article["summary"] = ai_result["summary"]
                     # Do not publish if it's flagged
                 else:
                     serving_article["published"] = False

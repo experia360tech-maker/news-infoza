@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   Alert,
   ScrollView,
-  useColorScheme,
   Pressable,
   PanResponder,
   Keyboard,
@@ -21,6 +20,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Check, Sparkles, ShieldCheck, Layers } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
+
+import { useEditorialTheme } from '../../editorial/theme';
 
 const { height } = Dimensions.get('window');
 
@@ -37,8 +38,7 @@ const ALL_TOPICS = [
 
 const AuthBottomSheetModal = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
-  const theme = useColorScheme();
-  const isDark = theme === 'dark';
+  const { colors, isDark } = useEditorialTheme();
 
   const { loginWithGoogle, loginWithPassword, updateTopics, user, toggleLike, toggleBookmark } =
     useAuth();
@@ -59,7 +59,7 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
   const [isLoading, setIsLoading] = useState(false);
   const passwordInput = useRef(null);
   const inputColors = {
-    color: isDark ? '#FFF' : '#111',
+    color: colors.ink,
     borderColor: isDark ? '#484849' : '#D1D5DB',
   };
 
@@ -211,7 +211,7 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
         style={[
           styles.bottomSheet,
           {
-            backgroundColor: isDark ? '#161618' : '#FFFFFF',
+            backgroundColor: colors.card,
             paddingBottom: Math.max(insets.bottom, 16) + 16,
             transform: [{ translateY: slideAnim }],
             zIndex: 1,
@@ -224,9 +224,9 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
         {/* Header */}
         <View style={styles.headerRow}>
           <Text
-            style={[styles.sheetTitle, { color: isDark ? '#FFF' : '#111' }]}
+            style={[styles.sheetTitle, { color: colors.ink }]}
           >
-            {view === 'topics' ? 'Personalize Your Wire' : view === 'password' ? 'Sign in' : 'Welcome to Inforza'}
+            {view === 'topics' ? 'Personalize Your Wire' : view === 'password' ? 'Sign in' : 'Welcome to Infroza'}
           </Text>
           <TouchableOpacity
             style={[

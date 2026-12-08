@@ -1,18 +1,16 @@
 import React from 'react';
-import { View, Text, StyleSheet, Button } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import HomeScreen from './HomeScreen';
+import { sections } from '../../editorial/news';
+import { useEditorialTheme } from '../../editorial/theme';
 
-const CategoryFeedScreen = ({ navigation }) => {
+export default function CategoryFeedScreen({ navigation, route }) {
+  const { colors } = useEditorialTheme();
+  const requested = String(route.params?.category || route.params?.section || 'latest').toLowerCase();
+  const section = sections.find(([key, label]) => requested === key || requested === label.toLowerCase())?.[0] || 'latest';
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>CategoryFeedScreen</Text>
-      {navigation.canGoBack() && <Button title="Go Back" onPress={() => navigation.goBack()} />}
-    </View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.card }}>
+      <HomeScreen key={section} navigation={navigation} startSection={section} stack />
+    </SafeAreaView>
   );
-};
-
-export default CategoryFeedScreen;
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F7F4EE' },
-  title: { fontSize: 24, fontWeight: 'bold', color: '#111' },
-});
+}

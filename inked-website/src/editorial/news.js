@@ -84,7 +84,7 @@ export const storyMatches = (article, query) => [
 ].some(value => String(value || '').toLowerCase().includes(query.trim().toLowerCase()));
 
 export async function newsData(path, config) {
-  const { data } = await mainApiClient.get('/api/' + path, config);
+  const { data } = await mainApiClient.get('/api/' + path, { timeout: 45000, ...config });
   if (!data?.success || !Array.isArray(data.data)) throw new Error('Could not load stories.');
   return data.data;
 }

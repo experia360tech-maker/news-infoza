@@ -5,8 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  useColorScheme,
-  StatusBar,
   Image,
   Alert,
 } from 'react-native';
@@ -29,11 +27,11 @@ import {
   Mail,
 } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useEditorialTheme } from '../../editorial/theme';
 
-const ProfileScreen = ({ navigation }) => {
+const ProfileScreen = ({ navigation, embedded }) => {
   const insets = useSafeAreaInsets();
-  const theme = useColorScheme();
-  const isDark = theme === 'dark';
+  const { colors, isDark } = useEditorialTheme();
 
   const {
     user,
@@ -48,7 +46,7 @@ const ProfileScreen = ({ navigation }) => {
   const handleSignOut = () => {
     Alert.alert(
       'Sign Out',
-      'Are you sure you want to sign out of Inforza?',
+      'Are you sure you want to sign out of Infroza?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -64,22 +62,16 @@ const ProfileScreen = ({ navigation }) => {
     <View
       style={[
         styles.container,
-        { backgroundColor: isDark ? '#0D0D0D' : '#F7F9F8', paddingTop: insets.top },
+        { backgroundColor: colors.background, paddingTop: embedded ? 0 : insets.top },
       ]}
     >
-      <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor="transparent"
-        translucent
-      />
-
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 90 }}
+        contentContainerStyle={{ paddingBottom: embedded ? 24 : insets.bottom + 24 }}
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: isDark ? '#FFF' : '#111' }]}>
+          <Text style={[styles.headerTitle, { color: colors.ink }]}>
             {isAuthenticated ? 'My Account' : 'Profile'}
           </Text>
         </View>
@@ -92,8 +84,8 @@ const ProfileScreen = ({ navigation }) => {
               style={[
                 styles.profileCard,
                 {
-                  backgroundColor: isDark ? '#161618' : '#FFFFFF',
-                  borderColor: isDark ? '#262628' : '#EAEAEA',
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
                 },
               ]}
             >
@@ -101,7 +93,7 @@ const ProfileScreen = ({ navigation }) => {
                 {user.avatar ? (
                   <Image source={{ uri: user.avatar }} style={styles.avatarImage} />
                 ) : (
-                  <View style={[styles.avatarFallback, { backgroundColor: '#DC2626' }]}>
+                  <View style={[styles.avatarFallback, { backgroundColor: '#BD4028' }]}>
                     <Text style={styles.avatarInitial}>
                       {(user.name || user.email || 'U').charAt(0).toUpperCase()}
                     </Text>
@@ -110,7 +102,7 @@ const ProfileScreen = ({ navigation }) => {
 
                 <View style={styles.profileMeta}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={[styles.userName, { color: isDark ? '#FFF' : '#111' }]}>
+                    <Text style={[styles.userName, { color: colors.ink }]}>
                       {user.name}
                     </Text>
                     <CheckCircle2 size={16} color="#007AFF" fill="#E5F0FF" />
@@ -128,7 +120,7 @@ const ProfileScreen = ({ navigation }) => {
               {/* Stats Bar */}
               <View style={[styles.statsRow, { borderTopColor: isDark ? '#222' : '#F0F0F0' }]}>
                 <View style={styles.statItem}>
-                  <Text style={[styles.statValue, { color: isDark ? '#FFF' : '#111' }]}>
+                  <Text style={[styles.statValue, { color: colors.ink }]}>
                     {savedArticles.length}
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -140,7 +132,7 @@ const ProfileScreen = ({ navigation }) => {
                 <View style={[styles.statDivider, { backgroundColor: isDark ? '#333' : '#E5E5E5' }]} />
 
                 <View style={styles.statItem}>
-                  <Text style={[styles.statValue, { color: isDark ? '#FFF' : '#111' }]}>
+                  <Text style={[styles.statValue, { color: colors.ink }]}>
                     {likedArticles.length}
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -152,7 +144,7 @@ const ProfileScreen = ({ navigation }) => {
                 <View style={[styles.statDivider, { backgroundColor: isDark ? '#333' : '#E5E5E5' }]} />
 
                 <View style={styles.statItem}>
-                  <Text style={[styles.statValue, { color: isDark ? '#FFF' : '#111' }]}>
+                  <Text style={[styles.statValue, { color: colors.ink }]}>
                     {userTopics.length}
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -168,7 +160,7 @@ const ProfileScreen = ({ navigation }) => {
               <View style={styles.sectionHeaderRow}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Bookmark size={16} color="#DC2626" />
-                  <Text style={[styles.sectionTitle, { color: isDark ? '#FFF' : '#111' }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.ink }]}>
                     Saved Articles ({savedArticles.length})
                   </Text>
                 </View>
@@ -182,7 +174,7 @@ const ProfileScreen = ({ navigation }) => {
                       style={[
                         styles.savedCard,
                         {
-                          backgroundColor: isDark ? '#161618' : '#FFFFFF',
+                          backgroundColor: colors.card,
                           borderColor: isDark ? '#262628' : '#F0F0F0',
                         },
                       ]}
@@ -190,7 +182,7 @@ const ProfileScreen = ({ navigation }) => {
                       onPress={() => navigation.navigate('ArticleDetail', { article: item })}
                     >
                       <View style={{ flex: 1, gap: 4 }}>
-                        <Text style={styles.savedSource}>{item.source || 'Inforza'}</Text>
+                        <Text style={styles.savedSource}>{item.source || 'Infroza'}</Text>
                         <Text
                           style={[
                             styles.savedHeadline,
@@ -216,8 +208,8 @@ const ProfileScreen = ({ navigation }) => {
                   style={[
                     styles.noSavedBox,
                     {
-                      backgroundColor: isDark ? '#161618' : '#FFFFFF',
-                      borderColor: isDark ? '#262628' : '#EAEAEA',
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
                     },
                   ]}
                 >
@@ -234,7 +226,7 @@ const ProfileScreen = ({ navigation }) => {
               <View style={styles.sectionHeaderRow}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Sliders size={16} color="#DC2626" />
-                  <Text style={[styles.sectionTitle, { color: isDark ? '#FFF' : '#111' }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.ink }]}>
                     Personalized Topics
                   </Text>
                 </View>
@@ -266,7 +258,7 @@ const ProfileScreen = ({ navigation }) => {
 
             {/* Creator Studio & Support */}
             <View style={styles.section}>
-              <View style={[styles.menuContainer, { backgroundColor: isDark ? '#161618' : '#FFFFFF', borderColor: isDark ? '#262628' : '#EAEAEA' }]}>
+              <View style={[styles.menuContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 {/* Creator Studio */}
                 <TouchableOpacity
                   style={[styles.menuItem, { borderBottomColor: isDark ? '#222224' : '#F3F4F6' }]}
@@ -278,7 +270,7 @@ const ProfileScreen = ({ navigation }) => {
                       <Edit3 size={18} color="#DC2626" />
                     </View>
                     <View>
-                      <Text style={[styles.menuTitle, { color: isDark ? '#FFF' : '#111' }]}>
+                      <Text style={[styles.menuTitle, { color: colors.ink }]}>
                         Creator Studio
                       </Text>
                       <Text style={styles.menuSubtitle}>Write articles & manage publications</Text>
@@ -296,7 +288,7 @@ const ProfileScreen = ({ navigation }) => {
                     <View style={[styles.menuIconBox, { backgroundColor: isDark ? '#222' : '#F3F4F6' }]}>
                       <HelpCircle size={18} color={isDark ? '#AAA' : '#666'} />
                     </View>
-                    <Text style={[styles.menuTitle, { color: isDark ? '#FFF' : '#111' }]}>
+                    <Text style={[styles.menuTitle, { color: colors.ink }]}>
                       Help & Editorial Standards
                     </Text>
                   </View>
@@ -313,7 +305,7 @@ const ProfileScreen = ({ navigation }) => {
                     <View style={[styles.menuIconBox, { backgroundColor: '#FEF2F2' }]}>
                       <LogOut size={18} color="#DC2626" />
                     </View>
-                    <Text style={[styles.menuTitle, { color: '#DC2626' }]}>Sign Out</Text>
+                    <Text style={[styles.menuTitle, { color: '#BD4028' }]}>Sign Out</Text>
                   </View>
                   <ChevronRight size={18} color={isDark ? '#555' : '#CCC'} />
                 </TouchableOpacity>
@@ -328,8 +320,8 @@ const ProfileScreen = ({ navigation }) => {
               <View style={[styles.avatarContainer, { backgroundColor: isDark ? '#1C1C1E' : '#EAEAEA' }]}>
                 <User size={42} color={isDark ? '#666' : '#999'} />
               </View>
-              <Text style={[styles.guestName, { color: isDark ? '#FFF' : '#111' }]}>
-                Welcome to Inforza
+              <Text style={[styles.guestName, { color: colors.ink }]}>
+                Welcome to Infroza
               </Text>
               <Text style={[styles.guestSubtitle, { color: isDark ? '#8E8E93' : '#6E6E73' }]}>
                 Sign in or create an account to sync your saved bookmarks, customize your news categories, and unlock creator features.
@@ -376,7 +368,7 @@ const ProfileScreen = ({ navigation }) => {
                 <View style={styles.sectionHeaderRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Bookmark size={16} color="#DC2626" />
-                    <Text style={[styles.sectionTitle, { color: isDark ? '#FFF' : '#111' }]}>
+                    <Text style={[styles.sectionTitle, { color: colors.ink }]}>
                       Locally Saved Stories ({savedArticles.length})
                     </Text>
                   </View>
@@ -389,7 +381,7 @@ const ProfileScreen = ({ navigation }) => {
                       style={[
                         styles.savedCard,
                         {
-                          backgroundColor: isDark ? '#161618' : '#FFFFFF',
+                          backgroundColor: colors.card,
                           borderColor: isDark ? '#262628' : '#F0F0F0',
                         },
                       ]}
@@ -397,7 +389,7 @@ const ProfileScreen = ({ navigation }) => {
                       onPress={() => navigation.navigate('ArticleDetail', { article: item })}
                     >
                       <View style={{ flex: 1, gap: 4 }}>
-                        <Text style={styles.savedSource}>{item.source || 'Inforza'}</Text>
+                        <Text style={styles.savedSource}>{item.source || 'Infroza'}</Text>
                         <Text
                           style={[
                             styles.savedHeadline,
@@ -416,7 +408,7 @@ const ProfileScreen = ({ navigation }) => {
 
             {/* Menu Items */}
             <View style={styles.section}>
-              <View style={[styles.menuContainer, { backgroundColor: isDark ? '#161618' : '#FFFFFF', borderColor: isDark ? '#262628' : '#EAEAEA' }]}>
+              <View style={[styles.menuContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <TouchableOpacity
                   style={[styles.menuItem, { borderBottomColor: isDark ? '#222224' : '#F3F4F6' }]}
                   activeOpacity={0.7}
@@ -425,7 +417,7 @@ const ProfileScreen = ({ navigation }) => {
                     <View style={[styles.menuIconBox, { backgroundColor: isDark ? '#222' : '#F3F4F6' }]}>
                       <HelpCircle size={18} color={isDark ? '#AAA' : '#666'} />
                     </View>
-                    <Text style={[styles.menuTitle, { color: isDark ? '#FFF' : '#111' }]}>
+                    <Text style={[styles.menuTitle, { color: colors.ink }]}>
                       Help & Support
                     </Text>
                   </View>
@@ -440,8 +432,8 @@ const ProfileScreen = ({ navigation }) => {
                     <View style={[styles.menuIconBox, { backgroundColor: isDark ? '#222' : '#F3F4F6' }]}>
                       <Info size={18} color={isDark ? '#AAA' : '#666'} />
                     </View>
-                    <Text style={[styles.menuTitle, { color: isDark ? '#FFF' : '#111' }]}>
-                      About Inforza
+                    <Text style={[styles.menuTitle, { color: colors.ink }]}>
+                      About Infroza
                     </Text>
                   </View>
                   <ChevronRight size={18} color={isDark ? '#555' : '#CCC'} />
@@ -572,7 +564,7 @@ const styles = StyleSheet.create({
   },
   editTopicsLink: {
     fontSize: 12,
-    color: '#DC2626',
+    color: '#BD4028',
     fontWeight: '600',
   },
   topicPillsWrap: {
@@ -605,7 +597,7 @@ const styles = StyleSheet.create({
   savedSource: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#DC2626',
+    color: '#BD4028',
     textTransform: 'uppercase',
   },
   savedHeadline: {

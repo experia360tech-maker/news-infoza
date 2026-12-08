@@ -78,6 +78,15 @@ router.get("/feed", async (req, res) => {
       }];
     }
 
+    const publisher = typeof req.query.source === "string" ? req.query.source.trim() : "";
+    if (publisher) {
+      const escaped = publisher.slice(0, 120).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      (query.$and ??= []).push({ source: new RegExp(escaped, "i") });
+    }
+    if (typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)) {
+      query.date = req.query.date;
+    }
+
     const articles = await Article.find(query)
       .sort({ _id: -1 })
       .skip(skip)
@@ -145,11 +154,126 @@ router.get("/trending", async (req, res) => {
 });
 
 // ── GET /api/article/:id ──────────────────────────────────────────────────────────
+const storyWords = value => (typeof value === "string" ? value
+  .replace(/<[^>]*>/g, " ").replace(/&(?:nbsp|#[0-9]+|[a-z]+);/gi, " ")
+  .toLowerCase().match(/[\p{L}\p{N}]+/gu) || [] : []).join(" ");
+
+function hasMoreStoryText(text, previews) {
+  const words = storyWords(text);
+  return words.split(" ").filter(Boolean).length >= 15 &&
+    !previews.some(preview => preview && (preview.includes(words) ||
+      (words.startsWith(preview + " ") && words.split(" ").length - preview.split(" ").length < 8)));
+}
+
+function visibleArticleBody(html) {
+  const marker = /<(div|section|article)\b[^>]*(?:\bdata-articlebody(?=[\s=>])|\bitemprop\s*=\s*["']articleBody["'])[^>]*>/i.exec(html);
+  if (!marker) return "";
+  const tail = html.slice(marker.index + marker[0].length);
+  const tags = new RegExp(`<(/?)${marker[1]}\\b[^>]*>`, "gi");
+  let depth = 1;
+  for (const tag of tail.matchAll(tags)) {
+    depth += tag[1] ? -1 : 1;
+    if (!depth) {
+      return tail.slice(0, tag.index)
+        .replace(/<(script|style|aside|figure|button)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+        .replace(/<\/(?:p|div|li|h[2-6])>|<br\s*\/?>/gi, "\n\n")
+        .replace(/<[^>]*>/g, " ").trim();
+    }
+  }
+  return "";
+}
+
+function structuredArticleBody(html) {
+  for (const [, json] of html.matchAll(/<script\b[^>]*\btype\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data;
+    try {
+      data = JSON.parse(json);
+    } catch {
+      continue;
+    }
+    const nodes = Array.isArray(data) ? data : Array.isArray(data?.["@graph"]) ? data["@graph"] : [data];
+    for (const node of nodes) {
+      if (!node || typeof node.articleBody !== "string") continue;
+      const parts = Array.isArray(node.hasPart) ? node.hasPart : [node.hasPart];
+      const restricted = item => item?.isAccessibleForFree === false || item?.isAccessibleForFree === "false";
+      if (restricted(node) || parts.some(restricted)) return "";
+      if (node.articleBody.trim().length > 40) return node.articleBody.trim();
+    }
+  }
+  return "";
+}
+
+async function timesOfIndiaContent(article) {
+  const url = URL.canParse(article.link) ? new URL(article.link) : null;
+  if (url?.origin !== "https://timesofindia.indiatimes.com" ||
+      !/\/articleshow\/\d+\.cms$/.test(url.pathname)) return {};
+
+  try {
+    const response = await fetch(url.origin + url.pathname, {
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok || !response.body) return {};
+    const stream = response.body.getReader();
+    const decoder = new TextDecoder();
+    let html = "";
+    try {
+      while (html.length < 524288) {
+        const { value, done } = await stream.read();
+        if (done) break;
+        html += decoder.decode(value, { stream: true });
+      }
+    } finally {
+      await stream.cancel().catch(() => {});
+    }
+    html = html.slice(0, 524288);
+    const result = {};
+    for (const [tag] of html.matchAll(/<meta\b(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi)) {
+      if (!/\b(?:name|property)\s*=\s*["'](?:description|og:description)["']/i.test(tag)) continue;
+      const content = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+      const preview = (content?.[1] || content?.[2] || "").trim();
+      if (preview.length >= 40 && preview !== article.headline) {
+        result.summary = preview.slice(0, 1000);
+        break;
+      }
+    }
+    if (!/["']isAccessibleForFree["']\s*:\s*(?:false\b|["']false["'])/i.test(html)) {
+      const previews = [article.headline, article.summary, article.description, result.summary].map(storyWords);
+      const body = [structuredArticleBody(html), visibleArticleBody(html)]
+        .filter(value => hasMoreStoryText(value, previews))
+        .sort((a, b) => b.length - a.length)[0];
+      if (body) result.detailed_description = body;
+    }
+    return result;
+  } catch {
+    // The stored headline is still available when the publisher cannot be reached.
+  }
+  return {};
+}
+
 router.get("/article/:id", async (req, res) => {
   try {
     const article = await Article.findById(req.params.id).populate('comments.user', 'name avatar');
     if (!article) return res.status(404).json({ success: false, error: "Article not found" });
-    res.json({ success: true, data: article });
+    const data = article.toObject();
+    const clean = text => text?.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() || "";
+    const descriptions = [data.headline, data.summary, data.description].map(storyWords);
+    const hasBody = hasMoreStoryText(data.detailed_description, descriptions);
+    const hasPreview = hasBody || [data.summary, data.description].some(text => clean(text) && clean(text) !== clean(data.headline));
+    if (!hasBody) {
+      const published = await timesOfIndiaContent(data);
+      const updates = {};
+      if (!hasPreview && published.summary) updates.summary = published.summary;
+      if (hasMoreStoryText(published.detailed_description, descriptions)) {
+        updates.detailed_description = published.detailed_description;
+      }
+      if (Object.keys(updates).length) {
+        const expected = Object.fromEntries(Object.keys(updates).map(key => [key, data[key] ?? null]));
+        Object.assign(data, updates);
+        await Article.updateOne({ _id: article._id, ...expected }, { $set: updates }).catch(() => {});
+      }
+    }
+    res.json({ success: true, data });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }

@@ -290,6 +290,7 @@ export default function Home() {
           </section>
         )}
 
+        {lead && (loading || error) && <FeedStatus loading={loading} error={error} retry={retry} />}
         {/* The Latest (Pressra Screenshot 2) */}
         {!loading && !error && (
           <motion.section {...sectionReveal} viewport={{ once: true }} aria-labelledby="latest-heading">

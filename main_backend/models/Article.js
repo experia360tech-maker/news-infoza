@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const ArticleSchema = new mongoose.Schema({
   headline: { type: String, required: true },
   description: String,
+  summary: String,
   detailed_description: String,
   image_link: String,
   image_links: { type: [String], default: undefined },
