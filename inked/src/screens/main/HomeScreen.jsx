@@ -26,7 +26,7 @@ import {
 import { MAIN_BACKEND_URL, safeFetch } from '../../config/api';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   Bell,
   Heart,
@@ -43,7 +43,6 @@ import { HomeSkeleton } from '../../components/SkeletonLoader';
 import { SkeletonBox } from '../../components/SkeletonLoader';
 import { useAuth } from '../../context/AuthContext';
 import CommentsSheet from '../../components/CommentsSheet';
-import BannerAdComponent from '../../components/BannerAdComponent';
 
 const { width, height } = Dimensions.get('window');
 const TREND_CARD_W = width * 0.72;
@@ -197,7 +196,7 @@ const ArticleCard = ({ item, onPress, onOpenComments, isDark, navigation }) => {
   const handleShare = async () => {
     try {
       await NativeShare.share({
-        message: `${item.headline}\n\nRead more on NewsOnTip: ${
+        message: `${item.headline}\n\nRead more on Inforza: ${
           item.link || 'https://newsontip.online'
         }`,
       });
@@ -667,7 +666,7 @@ const HomeScreen = ({ navigation }) => {
         }}
       >
         <View style={styles.header}>
-          <Text style={styles.headerLogo}>newsontip.</Text>
+          <Text style={styles.headerLogo}>Inforza</Text>
           <View style={styles.headerRight}>
             <TouchableOpacity
               onPress={() => navigation.navigate('SavedArticles')}
@@ -762,7 +761,6 @@ const HomeScreen = ({ navigation }) => {
               navigation={navigation}
               isDark={isDark}
             />
-            {i === 2 && <BannerAdComponent />}
           </React.Fragment>
         ))}
 
@@ -801,7 +799,6 @@ const HomeScreen = ({ navigation }) => {
               navigation={navigation}
               isDark={isDark}
             />
-            {(i + 1) % 5 === 0 && <BannerAdComponent />}
           </React.Fragment>
         ))}
 

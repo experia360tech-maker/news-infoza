@@ -1,0 +1,85 @@
+import { useEffect, useState } from 'react';
+import { mainApiClient } from '../lib/axios';
+
+export const categories = [
+  ['world', 'World'], ['technology', 'Technology'], ['business', 'Business'],
+  ['space', 'Space'], ['sports', 'Sports'], ['entertainment', 'Entertainment'],
+  ['health', 'Health'], ['lifestyle', 'Lifestyle'],
+];
+
+const sourceGroups = [
+  ['the guardian', 'ke', 'the new york times', 'worldnews', 'bbc', 'bbc news - middle east', 'latimes', 'the hindu'],
+  ['hacker news', 'techcrunch', 'arstechnica', 'digitaltrends', 'polygon'],
+  ['americanbankingnews', 'business line', 'cnbc', 'seeking alpha', 'actionforex', 'mainstreet', 'reuters'],
+  ['spacenews', 'nasa', 'esa', 'nasaspaceflight', 'spaceflight now', 'european spaceflight', 'spacepolicyonline.com', 'space scout'],
+  ['sporting news', 'dk pittsburgh sports news', 'the independent - sports', 'yahoo sports', 'complete sports nigeria', 'essentially sports'],
+  ['dailymail', 'metro', 'mail', 'entertainment'],
+  ['news-medical', 'medical xpress', 'health matters'],
+  ['lifestyle'],
+];
+
+export function categoryLabel(article) {
+  const index = sourceGroups.findIndex(group => group.includes(article.source?.toLowerCase()));
+  return article.category || categories[index]?.[1] || article.source || 'News';
+}
+
+export function categoryId(article) {
+  const raw = String(article.category || '').trim().toLowerCase();
+  const byCat = categories.find(([id, label]) => id === raw || label.toLowerCase() === raw);
+  if (byCat) return byCat[0];
+  const index = sourceGroups.findIndex(group => group.includes(article.source?.toLowerCase()));
+  return categories[index]?.[0] || null;
+}
+
+export const storyKey = article => article.link || article.headline;
+export const storyPath = article => {
+  const title = encodeURIComponent(article.headline);
+  return '/article/' + title + (article._id ? '?id=' + encodeURIComponent(article._id) : '');
+};
+
+export const plainText = value => {
+  const doc = new DOMParser().parseFromString(String(value || '').replace(/<\/(?:p|div|h[1-6]|li)>|<br\s*\/?>/gi, '\n\n'), 'text/html');
+  doc.querySelectorAll('script, style').forEach(node => node.remove());
+  return doc.body.textContent.trim();
+};
+
+export function storyExcerpt(article) {
+  for (const source of [article.summary, article.description, article.detailed_description]) {
+    const excerpt = plainText(source).split(/\n+/)
+      .find(line => line.trim() && !/^(join (?:the )?conversation|share your thoughts in the comments|subscribe to (?:our|the) newsletter)/i.test(line.trim()));
+    if (excerpt) return excerpt.trim();
+  }
+  return '';
+}
+
+export const readMinutes = article => Math.max(1, Math.ceil(
+  plainText(article.detailed_description || article.summary || article.description).split(/\s+/).length / 200
+));
+
+export const storyMatches = (article, query) => [
+  article.headline, article.description, article.source, article.author, categoryLabel(article),
+].some(value => String(value || '').toLowerCase().includes(query.trim().toLowerCase()));
+
+export async function newsData(path, config) {
+  const { data } = await mainApiClient.get('/api/' + path, config);
+  if (!data?.success || !Array.isArray(data.data)) throw new Error('Could not load stories.');
+  return data.data;
+}
+
+export function useNews(path) {
+  const [version, setVersion] = useState(0);
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    if (!path) return;
+    const request = new AbortController();
+    newsData(path, { signal: request.signal })
+      .then(stories => setState({ path, version, stories, loading: false, error: false }))
+      .catch(() => {
+        if (!request.signal.aborted) setState({ path, version, stories: [], loading: false, error: true });
+      });
+    return () => request.abort();
+  }, [path, version]);
+  const result = path && state?.path === path && state.version === version
+    ? state : { stories: [], loading: !!path, error: false };
+  return { ...result, retry: () => setVersion(value => value + 1) };
+}

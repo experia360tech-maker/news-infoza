@@ -13,6 +13,10 @@ import {
   useColorScheme,
   Pressable,
   PanResponder,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Check, Sparkles, ShieldCheck, Layers } from 'lucide-react-native';
@@ -36,12 +40,15 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
   const theme = useColorScheme();
   const isDark = theme === 'dark';
 
-  const { loginWithGoogle, updateTopics, user, toggleLike, toggleBookmark } =
+  const { loginWithGoogle, loginWithPassword, updateTopics, user, toggleLike, toggleBookmark } =
     useAuth();
 
-  // Screen View: 'auth' | 'topics'
-  const initialMode = route.params?.mode === 'topics' ? 'topics' : 'auth';
+  const requestedMode = route.params?.mode;
+  const initialMode = requestedMode === 'topics' || requestedMode === 'password' ? requestedMode : 'auth';
   const [view, setView] = useState(initialMode);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
   const [selectedTopics, setSelectedTopics] = useState(
     user?.preferredTopics || [
       'Technology',
@@ -50,6 +57,11 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
     ],
   );
   const [isLoading, setIsLoading] = useState(false);
+  const passwordInput = useRef(null);
+  const inputColors = {
+    color: isDark ? '#FFF' : '#111',
+    borderColor: isDark ? '#484849' : '#D1D5DB',
+  };
 
   // Bottom Sheet Slide Animation
   const [slideAnim] = React.useState(() => new Animated.Value(height));
@@ -72,6 +84,7 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
   }, [slideAnim, backdropOpacity]);
 
   const handleClose = () => {
+    Keyboard.dismiss();
     Animated.parallel([
       Animated.timing(slideAnim, {
         toValue: height,
@@ -130,6 +143,29 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
     }
   };
 
+  const handlePasswordSignIn = async () => {
+    if (isLoading || !email.trim() || !password) return;
+    setIsLoading(true);
+    setPasswordError('');
+    Keyboard.dismiss();
+    try {
+      const account = await loginWithPassword(email, password);
+      if (account.preferredTopics?.length) {
+        setSelectedTopics(account.preferredTopics);
+      }
+      setPassword('');
+      setView('topics');
+    } catch (error) {
+      setPasswordError(
+        error.message === 'Invalid email or password.'
+          ? error.message
+          : 'Could not sign in. Please try again.',
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   // Handle Topic Toggle
   const toggleTopic = topic => {
     if (selectedTopics.includes(topic)) {
@@ -157,7 +193,10 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
   };
 
   return (
-    <View style={styles.modalOverlay}>
+    <KeyboardAvoidingView
+      style={styles.modalOverlay}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <Pressable
         style={[StyleSheet.absoluteFill, { zIndex: 0 }]}
         onPress={handleClose}
@@ -187,7 +226,7 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
           <Text
             style={[styles.sheetTitle, { color: isDark ? '#FFF' : '#111' }]}
           >
-            {view === 'auth' ? 'Welcome to NewsOnTip' : 'Personalize Your Wire'}
+            {view === 'topics' ? 'Personalize Your Wire' : view === 'password' ? 'Sign in' : 'Welcome to Inforza'}
           </Text>
           <TouchableOpacity
             style={[
@@ -283,6 +322,16 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
               )}
             </TouchableOpacity>
 
+            <TouchableOpacity
+              style={styles.passwordLink}
+              disabled={isLoading}
+              onPress={() => setView('password')}
+            >
+              <Text style={[styles.passwordLinkText, { color: isDark ? '#FCA5A5' : '#B91C1C' }]}>
+                Sign in with email and password
+              </Text>
+            </TouchableOpacity>
+
             <View style={styles.privacyNoteRow}>
               <ShieldCheck size={14} color="#16A34A" />
               <Text
@@ -295,6 +344,72 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
               </Text>
             </View>
           </View>
+        )}
+
+        {view === 'password' && (
+          <ScrollView
+            style={styles.passwordForm}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.passwordFormContent}
+          >
+            <TextInput
+              accessibilityLabel="Email"
+              placeholder="Email"
+              placeholderTextColor={isDark ? '#9CA3AF' : '#6B7280'}
+              style={[styles.passwordField, inputColors]}
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              autoComplete="email"
+              returnKeyType="next"
+              onSubmitEditing={() => passwordInput.current?.focus()}
+              editable={!isLoading}
+            />
+            <TextInput
+              ref={passwordInput}
+              accessibilityLabel="Password"
+              placeholder="Password"
+              placeholderTextColor={isDark ? '#9CA3AF' : '#6B7280'}
+              style={[styles.passwordField, inputColors]}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="current-password"
+              returnKeyType="go"
+              onSubmitEditing={handlePasswordSignIn}
+              editable={!isLoading}
+            />
+            {!!passwordError && (
+              <Text accessibilityRole="alert" style={{ color: isDark ? '#FCA5A5' : '#B91C1C' }}>
+                {passwordError}
+              </Text>
+            )}
+            <TouchableOpacity
+              style={[styles.primaryActionBtn, (!email.trim() || !password) && styles.disabledAction]}
+              onPress={handlePasswordSignIn}
+              disabled={isLoading || !email.trim() || !password}
+            >
+              {isLoading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.primaryActionBtnText}>Sign in</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.passwordLink}
+              disabled={isLoading}
+              onPress={() => {
+                Keyboard.dismiss();
+                setPassword('');
+                setPasswordError('');
+                setView('auth');
+              }}
+            >
+              <Text style={[styles.passwordLinkText, { color: isDark ? '#FCA5A5' : '#B91C1C' }]}>
+                Back to sign-in options
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
         )}
 
         {/* ── VIEW 2: TOPIC SELECTION / PREFERENCES ── */}
@@ -381,7 +496,7 @@ const AuthBottomSheetModal = ({ navigation, route }) => {
           </View>
         )}
       </Animated.View>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -397,6 +512,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
   },
   bottomSheet: {
+    maxHeight: '94%',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 22,
@@ -406,6 +522,32 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     shadowOffset: { width: 0, height: -6 },
     elevation: 20,
+  },
+  passwordForm: {
+    flexGrow: 0,
+  },
+  passwordFormContent: {
+    gap: 12,
+    paddingTop: 12,
+  },
+  passwordField: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    minHeight: 48,
+    fontSize: 16,
+  },
+  passwordLink: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+  },
+  passwordLinkText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  disabledAction: {
+    opacity: 0.5,
   },
   handleBar: {
     width: 44,

@@ -1,217 +1,75 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import { Sparkles, CheckCircle2 } from "lucide-react";
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Mail } from 'lucide-react';
+import { mainApiClient } from '../lib/axios';
+import { categories } from '../editorial/news';
+import { Wordmark } from './Masthead';
+
+function Newsletter() {
+  const [email, setEmail] = useState('');
+  const [status, setStatus] = useState('idle');
+
+  async function subscribe(event) {
+    event.preventDefault();
+    setStatus('sending');
+    try {
+      const { data } = await mainApiClient.post('/api/waitlist', { email: email.trim(), role: 'reader' });
+      if (!data.success) throw new Error(data.error);
+      setStatus('success');
+      setEmail('');
+    } catch {
+      setStatus('error');
+    }
+  }
+
+  return <section className="newsletter" id="newsletter" aria-labelledby="newsletter-title">
+    <div className="edition-width newsletter-inner">
+      <div>
+        <p className="eyebrow"><Mail size={15} /> Newsletter</p>
+        <h2 id="newsletter-title">The Inked Briefing</h2>
+        <p>Join the waitlist for news and analysis from Inked News.</p>
+      </div>
+      <div>
+        <form onSubmit={subscribe}>
+          <input type="email" aria-label="Email address" placeholder="Your email address" autoComplete="email"
+            required value={email} onChange={event => setEmail(event.target.value)} />
+          <button type="submit" className="ink-button" disabled={status === 'sending'}>
+            {status === 'sending' ? 'Joining…' : 'Join waitlist'} <ArrowRight size={16} />
+          </button>
+        </form>
+        {status === 'success' && <p role="status">You’re on the waitlist.</p>}
+        {status === 'error' && <p role="alert">Couldn’t join the waitlist. Please try again.</p>}
+      </div>
+    </div>
+  </section>;
+}
 
 export default function Footer() {
-  const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = (e) => {
-    e.preventDefault();
-    if (email) {
-      setSubscribed(true);
-      setEmail("");
-      setTimeout(() => setSubscribed(false), 4000);
-    }
-  };
-
-  return (
-    <footer className="bg-[#111113] text-gray-400 border-t border-neutral-800 text-sm font-sans">
-      {/* ── Main Footer 4-Column Grid ── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-12">
-          {/* Column 1: Brand & Mission (4 cols) */}
-          <div className="lg:col-span-4 space-y-4">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1 group no-underline"
-            >
-              <span className="font-sans font-semibold text-3xl tracking-tight text-white group-hover:text-red-500 transition-colors">
-                NEWSONTIP<span className="text-red-600">.</span>
-              </span>
-            </Link>
-
-            <p className="text-xs sm:text-sm text-gray-400 leading-relaxed max-w-sm font-normal">
-              An independent digital news publication delivering timely coverage across global developments, verified journalism, and comprehensive dispatches.
-            </p>
-
-            <div className="pt-2 flex items-center gap-3">
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-neutral-900 border border-neutral-800 rounded-full text-xs font-normal text-emerald-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Live Editorial Feed
-              </div>
-            </div>
+  return <>
+    <Newsletter />
+    <footer className="editorial-footer">
+      <div className="edition-width">
+        <div className="footer-grid">
+          <div><Link to="/" aria-label="Inked News home"><Wordmark /></Link>
+            <p>News and analysis from publishers around the world.</p>
           </div>
-
-          {/* Column 2: News Sections (2 cols) */}
-          <div className="lg:col-span-2 space-y-3 font-sans">
-            <h4 className="text-xs font-semibold uppercase tracking-widest text-white">
-              Categories
-            </h4>
-            <ul className="space-y-2 text-xs font-normal">
-              <li>
-                <Link
-                  to="/category/world"
-                  className="hover:text-red-400 transition-colors no-underline"
-                >
-                  World News
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/category/technology"
-                  className="hover:text-red-400 transition-colors no-underline"
-                >
-                  Technology
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/category/business"
-                  className="hover:text-red-400 transition-colors no-underline"
-                >
-                  Business & Markets
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/category/space"
-                  className="hover:text-red-400 transition-colors no-underline"
-                >
-                  Space Exploration
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/category/sports"
-                  className="hover:text-red-400 transition-colors no-underline"
-                >
-                  Sports Global
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/category/entertainment"
-                  className="hover:text-red-400 transition-colors no-underline"
-                >
-                  Entertainment
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 3: Platform & Transparency (2 cols) */}
-          <div className="lg:col-span-2 space-y-3 font-sans">
-            <h4 className="text-xs font-semibold uppercase tracking-widest text-white">
-              About NewsOnTip
-            </h4>
-            <ul className="space-y-2 text-xs font-normal">
-              <li>
-                <Link
-                  to="/how-it-works"
-                  className="hover:text-red-400 transition-colors no-underline"
-                >
-                  How NewsOnTip Works
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/writers"
-                  className="hover:text-red-400 transition-colors no-underline"
-                >
-                  For Publishers
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/legal/content-policy"
-                  className="hover:text-red-400 transition-colors no-underline"
-                >
-                  Editorial Policy
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/legal/takedown"
-                  className="hover:text-red-400 transition-colors no-underline"
-                >
-                  Takedown Protocol
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 4: Newsletter & Daily Synthesis (4 cols) */}
-          <div className="lg:col-span-4 space-y-4 font-sans">
-            <div className="bg-neutral-900 border border-neutral-800 p-5 rounded-2xl">
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-red-500 block mb-1 flex items-center gap-1">
-                <Sparkles size={12} /> Daily Morning Digest
-              </span>
-              <h5 className="text-sm font-medium text-white mb-2">
-                Curated stories in your inbox
-              </h5>
-              <p className="text-xs text-gray-400 mb-4 leading-relaxed font-normal">
-                Join readers and journalists receiving our 3-minute morning news briefing.
-              </p>
-
-              {subscribed ? (
-                <div className="p-3 bg-emerald-950/80 border border-emerald-800 rounded-xl text-emerald-300 text-xs font-medium flex items-center gap-2">
-                  <CheckCircle2 size={16} /> Subscribed successfully! Check
-                  inbox.
-                </div>
-              ) : (
-                <form onSubmit={handleSubscribe} className="flex gap-2">
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter work email..."
-                    className="flex-1 px-3.5 py-2.5 bg-black/60 border border-neutral-700 rounded-xl text-xs text-white placeholder-gray-500 focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none font-normal"
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium uppercase tracking-wider rounded-xl transition-colors shrink-0"
-                  >
-                    Join
-                  </button>
-                </form>
-              )}
-            </div>
-          </div>
+          <nav aria-label="News sections">
+            <h2>Sections</h2>
+            {categories.map(([id, label]) => <Link key={id} to={'/category/' + id}>{label}</Link>)}
+          </nav>
+          <nav aria-label="About Inked News">
+            <h2>Inked News</h2>
+            <Link to="/about">About us</Link><Link to="/contact">Contact us</Link>
+            <Link to="/how-it-works">How it works</Link><Link to="/writers">For writers</Link>
+            <Link to="/blog">Blog</Link><Link to="/legal/takedown">Takedown requests</Link>
+          </nav>
         </div>
-      </div>
-
-      {/* ── Bottom Copyright Bar ── */}
-      <div className="border-t border-neutral-800/80 bg-black/40 py-6 font-sans">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500 font-normal">
-          <div className="flex items-center gap-2">
-            <span>© {new Date().getFullYear()} NEWSONTIP Fact News Network.</span>
-            <span>All rights reserved.</span>
-          </div>
-
-          <div className="flex items-center gap-6 font-normal">
-            <Link
-              to="/legal/terms"
-              className="hover:text-gray-300 transition-colors no-underline"
-            >
-              Terms of Service
-            </Link>
-            <Link
-              to="/legal/privacy"
-              className="hover:text-gray-300 transition-colors no-underline"
-            >
-              Privacy Policy
-            </Link>
-            <Link
-              to="/legal/content-policy"
-              className="hover:text-gray-300 transition-colors no-underline"
-            >
-              Content Standards
-            </Link>
-          </div>
+        <div className="footer-legal">
+          <span>© {new Date().getFullYear()} Inked News</span>
+          <Link to="/legal/terms">Terms</Link><Link to="/legal/privacy">Privacy</Link>
+          <Link to="/legal/content-policy">Editorial policy</Link>
         </div>
       </div>
     </footer>
-  );
+  </>;
 }
