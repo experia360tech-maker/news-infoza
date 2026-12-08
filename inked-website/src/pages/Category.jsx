@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { FeedStatus, NewsLayout, StoryGrid } from '../components/NewsLayout';
+import { FeedSkeleton, FeedStatus, NewsLayout, StoryGrid } from '../components/NewsLayout';
 import StoryCard from '../components/StoryCard';
 import { categories, newsData, storyImages, storyKey, storyMatches, useNews } from '../editorial/news';
 
@@ -42,7 +42,7 @@ export default function Category({ mode = 'category' }) {
         {mode === 'search' && query && <p>Stories matching “{query}”</p>}
         {isLatest && (
           <div className="latest-topics" role="group" aria-label="Filter latest news by topic">
-            {[[ '', 'All'], ...categories].map(([key, name]) => (
+            {[['', 'All'], ...categories].map(([key, name]) => (
               <button
                 key={key}
                 type="button"
@@ -58,8 +58,12 @@ export default function Category({ mode = 'category' }) {
       {mode === 'trending' ? (
         <Trending />
       ) : (
-        <PagedStories key={JSON.stringify([mode, apiCategory, query])}
-          mode={mode} category={apiCategory} query={query} />
+        <PagedStories
+          key={JSON.stringify([mode, apiCategory, query])}
+          mode={mode}
+          category={apiCategory}
+          query={query}
+        />
       )}
     </NewsLayout>
   );
@@ -85,7 +89,7 @@ function PagedStories({ mode, category, query }) {
   useEffect(() => {
     if (!loading || (isSearch && !query)) return;
     const request = new AbortController();
-    const limit = isSearch ? 80 : mode === 'latest' ? 60 : 30;
+    const limit = isSearch ? 24 : 12;
     const params = new URLSearchParams({ page: loading, limit, withImages: 'true' });
     if (category) params.set('category', category);
     newsData('feed?' + params, { signal: request.signal })
@@ -112,7 +116,7 @@ function PagedStories({ mode, category, query }) {
       ([entry]) => {
         if (entry.isIntersecting) setLoading(result.page + 1);
       },
-      { rootMargin: '300px' }
+      { rootMargin: '400px' }
     );
     observer.observe(sentinel.current);
     return () => observer.disconnect();
@@ -122,19 +126,31 @@ function PagedStories({ mode, category, query }) {
     return <FeedStatus empty="Enter a headline, topic or publisher in the search bar." />;
   }
 
-  const stories = result.stories.filter(article =>
-    storyImages(article).length > 0 && (!isSearch || storyMatches(article, query))
+  const stories = result.stories.filter(
+    article => storyImages(article).length > 0 && (!isSearch || storyMatches(article, query))
   );
   const featured = mode === 'category' ? stories[0] : null;
 
   return (
     <section className="feed-page pictured-feed">
       {featured && <StoryCard article={featured} variant="feature" heading="h2" />}
-      <StoryGrid stories={featured ? stories.slice(1) : stories} animateOnScroll={mode !== 'latest'} compactMeta={mode === 'latest'} />
-      {(!stories.length || error || loading > 1) && (
+      {stories.length > 0 && (
+        <StoryGrid
+          stories={featured ? stories.slice(1) : stories}
+          animateOnScroll={mode !== 'latest'}
+          compactMeta={mode === 'latest'}
+        />
+      )}
+      {loading > 1 && (
+        <div style={{ marginTop: 24 }}>
+          <FeedSkeleton count={3} />
+        </div>
+      )}
+      {(!stories.length || error) && (
         <FeedStatus
-          loading={!!loading}
+          loading={loading === 1}
           error={error}
+          retry={error ? () => setLoading(result.page + 1) : undefined}
           empty={
             isSearch && result.more
               ? 'No matches in the stories searched so far.'

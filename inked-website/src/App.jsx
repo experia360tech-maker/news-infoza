@@ -1,21 +1,34 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { Routes, Route, useSearchParams } from "react-router-dom";
 import Home from "./pages/Home";
-import Writers from "./pages/Writers";
-import HowItWorks from "./pages/HowItWorks";
-import Blog from "./pages/Blog";
-import LegalTerms from "./pages/legal/Terms";
-import LegalPrivacy from "./pages/legal/Privacy";
-import LegalContentPolicy from "./pages/legal/ContentPolicy";
-import LegalTakedown from "./pages/legal/Takedown";
 import ArticleDetail from "./pages/ArticleDetail";
 import Category from "./pages/Category";
 import ScrollToTop from "./components/ScrollToTop";
 import PageMetadata from "./components/PageMetadata";
-import AdminDashboard from "./pages/AdminDashboard";
+import { FeedSkeleton } from "./components/NewsLayout";
 import { Agentation } from "agentation";
 import { ReaderProvider } from "./editorial/ReaderContext";
-import { AuthPage, ProfilePage, BookmarksPage, ContactPage } from "./pages/ReaderPages";
+
+const Writers = lazy(() => import("./pages/Writers"));
+const HowItWorks = lazy(() => import("./pages/HowItWorks"));
+const Blog = lazy(() => import("./pages/Blog"));
+const LegalTerms = lazy(() => import("./pages/legal/Terms"));
+const LegalPrivacy = lazy(() => import("./pages/legal/Privacy"));
+const LegalContentPolicy = lazy(() => import("./pages/legal/ContentPolicy"));
+const LegalTakedown = lazy(() => import("./pages/legal/Takedown"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const AuthPage = lazy(() => import("./pages/ReaderPages").then(m => ({ default: m.AuthPage })));
+const ProfilePage = lazy(() => import("./pages/ReaderPages").then(m => ({ default: m.ProfilePage })));
+const BookmarksPage = lazy(() => import("./pages/ReaderPages").then(m => ({ default: m.BookmarksPage })));
+const ContactPage = lazy(() => import("./pages/ReaderPages").then(m => ({ default: m.ContactPage })));
+
+function RouteFallback() {
+  return (
+    <div className="edition-width" style={{ paddingBlock: 40 }}>
+      <FeedSkeleton count={3} />
+    </div>
+  );
+}
 
 function FrontPage() {
   const [params] = useSearchParams();
@@ -40,7 +53,8 @@ export default function App() {
     <ReaderProvider theme={theme} toggleTheme={toggleTheme}>
       <ScrollToTop />
       <PageMetadata />
-      <Routes>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
         <Route
           path="/"
           element={<FrontPage />}
@@ -97,7 +111,8 @@ export default function App() {
         <Route path="/login" element={<AuthPage key="login" />} />
         <Route path="/register" element={<AuthPage key="register" register />} />
         <Route path="/admin" element={<AdminDashboard theme={theme} />} />
-      </Routes>
+        </Routes>
+      </Suspense>
       {import.meta.env.DEV && <Agentation />}
     </ReaderProvider>
   );

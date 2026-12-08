@@ -12,14 +12,24 @@ export function StoryLink({ article, children, ...props }) {
 
 export function StoryImage({ article, eager, onImageError }) {
   const [failed, setFailed] = useState([]);
+  const [loadedUrl, setLoadedUrl] = useState('');
   const image = storyImages(article).find(url => !failed.includes(url));
   if (!image) return null;
+  const loaded = loadedUrl === image;
   return (
     <span className="story-image">
       <img
+        ref={node => {
+          if (node && node.complete && node.naturalWidth > 0 && !loaded) {
+            setLoadedUrl(image);
+          }
+        }}
         src={image}
         alt=""
         loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        className={loaded ? 'is-loaded' : undefined}
+        onLoad={() => setLoadedUrl(image)}
         onError={() => {
           setFailed(previous => [...previous, image]);
           onImageError?.(image);

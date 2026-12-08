@@ -16,7 +16,7 @@ export function NewsLayout({ children, className = '' }) {
         className="edition-width"
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       >
         {children}
       </motion.main>
@@ -36,7 +36,7 @@ export function SectionHeading({ title, to, linkText = 'View all', right }) {
 
 const gridVariants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.05 } },
+  visible: { transition: { staggerChildren: 0.04 } },
 };
 
 export function StoryGrid({ stories, onImageError, animateOnScroll = true, compactMeta = false }) {
@@ -47,9 +47,16 @@ export function StoryGrid({ stories, onImageError, animateOnScroll = true, compa
       initial={animateOnScroll ? 'hidden' : false}
       animate={animateOnScroll ? undefined : 'visible'}
       whileInView={animateOnScroll ? 'visible' : undefined}
-      viewport={{ once: true }}
+      viewport={{ once: true, amount: 0.05 }}
     >
-      {stories.map(article => <StoryCard key={storyKey(article)} article={article} onImageError={onImageError} compactMeta={compactMeta} />)}
+      {stories.map(article => (
+        <StoryCard
+          key={storyKey(article)}
+          article={article}
+          onImageError={onImageError}
+          compactMeta={compactMeta}
+        />
+      ))}
     </motion.div>
   );
 }
@@ -70,7 +77,74 @@ export function FeedSkeleton({ count = 3 }) {
   );
 }
 
-export function FeedStatus({ loading, error, retry, empty = 'No stories available.' }) {
+export function HomeHeroSkeleton() {
+  return (
+    <div className="skeleton-home" role="status" aria-label="Loading front page">
+      <div className="pressra-hero">
+        <div className="pressra-center-col">
+          <div className="skeleton-block skeleton-hero-img" />
+          <div className="skeleton-block skeleton-eyebrow" />
+          <div className="skeleton-block skeleton-hero-title" />
+          <div className="skeleton-block skeleton-hero-title short" />
+          <div className="skeleton-block skeleton-meta" />
+        </div>
+        <div className="pressra-right-col">
+          <div className="pressra-trending-head">
+            <div className="skeleton-block skeleton-eyebrow" />
+            <div className="skeleton-block skeleton-title short" />
+          </div>
+          <div className="pressra-trending-list">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div className="pressra-trending-item" key={i}>
+                <div className="skeleton-block skeleton-num" />
+                <div className="pressra-trending-copy">
+                  <div className="skeleton-block skeleton-line" />
+                  <div className="skeleton-block skeleton-line short" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="skeleton-section-gap">
+        <div className="skeleton-block skeleton-section-title" />
+        <FeedSkeleton count={6} />
+      </div>
+    </div>
+  );
+}
+
+export function ArticleDetailSkeleton() {
+  return (
+    <div className="reader-layout-grid" role="status" aria-label="Loading article">
+      <div className="reader-main-card">
+        <div className="skeleton-block skeleton-eyebrow" style={{ marginBottom: 16 }} />
+        <div className="skeleton-block skeleton-hero-title" style={{ marginBottom: 10 }} />
+        <div className="skeleton-block skeleton-hero-title short" style={{ marginBottom: 18 }} />
+        <div className="skeleton-block skeleton-meta" style={{ marginBottom: 24 }} />
+        <div className="skeleton-block skeleton-hero-img" style={{ marginBottom: 26 }} />
+        <div className="reader-loading-lines">
+          <div className="skeleton-block" />
+          <div className="skeleton-block" />
+          <div className="skeleton-block" />
+          <div className="skeleton-block short" />
+        </div>
+      </div>
+      <aside className="reader-sidebar">
+        <div className="reader-sidebar-card">
+          <div className="skeleton-block skeleton-eyebrow" style={{ marginBottom: 16 }} />
+          <div className="reader-loading-lines">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div className="skeleton-block" key={i} style={{ height: 52 }} />
+            ))}
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+export function FeedStatus({ loading, error, retry, empty = 'No stories available.', skeleton }) {
   const [slow, setSlow] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
 
@@ -93,12 +167,18 @@ export function FeedStatus({ loading, error, retry, empty = 'No stories availabl
     return () => clearTimeout(timer);
   }, [loading]);
 
-  if (loading && online) return (
-    <>
-      {slow && <p className="feed-loading-message" role="status">The news server may be waking up. Give it a moment to load your stories.</p>}
-      <FeedSkeleton count={6} />
-    </>
-  );
+  if (loading && online) {
+    return (
+      <>
+        {slow && (
+          <p className="feed-loading-message" role="status">
+            The news server is waking up — loading stories in chunks…
+          </p>
+        )}
+        {skeleton || <FeedSkeleton count={6} />}
+      </>
+    );
+  }
   return (
     <div className="feed-status">
       <p role={error || !online ? 'alert' : undefined}>

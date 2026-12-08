@@ -11,6 +11,7 @@ import {
   TrendingUp, Globe, FileText, Trash2, ExternalLink, Search
 } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
+import { Wordmark } from '../components/Masthead';
 
 export default function AdminDashboard({ _theme }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -242,9 +243,7 @@ export default function AdminDashboard({ _theme }) {
           {/* Top Brand Header */}
           <div className="relative z-10">
             <div className="flex items-center gap-2 mb-3">
-              <span className="font-serif font-medium text-3xl sm:text-4xl text-neutral-900 tracking-tight">
-                NEWSONTIP<span className="text-red-600">.</span>
-              </span>
+              <Wordmark />
               <span className="text-xs bg-red-50 text-red-700 font-semibold px-3 py-1 rounded-full border border-red-200">
                 ADMIN COCKPIT
               </span>
@@ -479,10 +478,8 @@ export default function AdminDashboard({ _theme }) {
           
           {/* Logo & Node title */}
           <div className="flex items-center gap-4">
-            <Link to="/" className="flex items-center gap-1.5 no-underline">
-              <span className="font-serif font-medium text-2xl text-neutral-900 tracking-tight">
-                NEWSONTIP<span className="text-red-600">.</span>
-              </span>
+            <Link to="/" className="flex items-center gap-1.5 no-underline" aria-label="Infroza home">
+              <Wordmark />
             </Link>
             <span className="text-gray-300 hidden sm:inline">/</span>
             <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 hidden sm:inline">

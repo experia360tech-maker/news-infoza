@@ -83,26 +83,95 @@ export const storyMatches = (article, query) => [
   article.headline, article.description, article.source, article.author, categoryLabel(article),
 ].some(value => String(value || '').toLowerCase().includes(query.trim().toLowerCase()));
 
-export async function newsData(path, config) {
-  const { data } = await mainApiClient.get('/api/' + path, { timeout: 45000, ...config });
-  if (!data?.success || !Array.isArray(data.data)) throw new Error('Could not load stories.');
-  return data.data;
+const CACHE_TTL_MS = 90_000;
+const feedCache = new Map();
+const inflight = new Map();
+
+export function getCachedNews(path) {
+  if (!path) return null;
+  const entry = feedCache.get(path);
+  return entry ? entry : null;
+}
+
+export async function newsData(path, config = {}) {
+  const forceFresh = Boolean(config.force);
+  const cached = !forceFresh ? feedCache.get(path) : null;
+  if (cached && Date.now() - cached.time < CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  let promise = inflight.get(path);
+  if (!promise) {
+    promise = mainApiClient
+      .get('/api/' + path, { timeout: 25000 })
+      .then(({ data }) => {
+        if (!data?.success || !Array.isArray(data.data)) throw new Error('Could not load stories.');
+        feedCache.set(path, { data: data.data, time: Date.now() });
+        return data.data;
+      })
+      .finally(() => {
+        inflight.delete(path);
+      });
+    inflight.set(path, promise);
+  }
+
+  const signal = config.signal;
+  if (!signal) return promise;
+
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('Aborted', 'AbortError'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      val => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(val);
+      },
+      err => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      }
+    );
+  });
 }
 
 export function useNews(path) {
   const [version, setVersion] = useState(0);
-  const [state, setState] = useState(null);
+  const [state, setState] = useState(() => {
+    const cached = getCachedNews(path);
+    return cached ? { path, version: 0, stories: cached.data, loading: false, error: false } : null;
+  });
+
   useEffect(() => {
     if (!path) return;
+    const cached = version === 0 ? getCachedNews(path) : null;
+    const isFresh = cached && Date.now() - cached.time < CACHE_TTL_MS;
+    if (cached) {
+      setState({ path, version, stories: cached.data, loading: false, error: false });
+      if (isFresh) return;
+    }
+
     const request = new AbortController();
-    newsData(path, { signal: request.signal })
-      .then(stories => setState({ path, version, stories, loading: false, error: false }))
+    newsData(path, { signal: request.signal, force: version > 0 })
+      .then(stories => {
+        if (!request.signal.aborted) {
+          setState({ path, version, stories, loading: false, error: false });
+        }
+      })
       .catch(() => {
-        if (!request.signal.aborted) setState({ path, version, stories: [], loading: false, error: true });
+        if (!request.signal.aborted && !cached) {
+          setState({ path, version, stories: [], loading: false, error: true });
+        }
       });
     return () => request.abort();
   }, [path, version]);
-  const result = path && state?.path === path && state.version === version
-    ? state : { stories: [], loading: !!path, error: false };
+
+  if (!path) return { stories: [], loading: false, error: false, retry: () => {} };
+  const active = state?.path === path && state.version === version ? state : null;
+  const cached = !active ? getCachedNews(path) : null;
+  const result = active || (cached
+    ? { stories: cached.data, loading: false, error: false }
+    : { stories: [], loading: true, error: false });
+
   return { ...result, retry: () => setVersion(value => value + 1) };
 }

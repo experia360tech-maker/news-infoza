@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Volume2, VolumeX } from 'lucide-react';
-import { FeedStatus, NewsLayout, SectionHeading, StoryGrid } from '../components/NewsLayout';
+import { ArticleDetailSkeleton, FeedStatus, NewsLayout, SectionHeading, StoryGrid } from '../components/NewsLayout';
 import { StoryActions, StoryImage, StoryLink, StoryMeta } from '../components/StoryCard';
-import { categoryId, categoryLabel, newsData, plainText, storyExcerpt, storyImages, storyKey, storyPath, useNews } from '../editorial/news';
+import { categoryId, categoryLabel, newsData, plainText, readMinutes, storyExcerpt, storyImages, storyKey, storyPath, useNews } from '../editorial/news';
 import { useReader } from '../editorial/reader';
 import { mainApiClient } from '../lib/axios';
 import { setPageMetadata } from '../components/PageMetadata';
@@ -11,18 +11,21 @@ import { setPageMetadata } from '../components/PageMetadata';
 function cleanArticleText(article) {
   if (!article) return [];
 
-  let rawText = '';
-  if (article.detailed_description && article.detailed_description.trim().length > 0) {
-    rawText = article.detailed_description;
-  } else if (article.content && article.content.trim().length > 0) {
-    rawText = article.content;
-  } else if (article.description && article.description.trim().length > 0) {
-    rawText = article.description;
-  } else if (article.summary && article.summary.trim().length > 0) {
-    rawText = article.summary;
-  }
+  const candidates = [
+    article.detailed_description,
+    article.content,
+    article.description,
+    article.summary,
+  ].filter(text => typeof text === 'string' && text.trim().length > 0);
 
-  if (!rawText || rawText.trim().length === 0) return [];
+  if (!candidates.length) return [];
+
+  let rawText = candidates[0];
+  for (const candidate of candidates) {
+    if (plainText(candidate).length > plainText(rawText).length) {
+      rawText = candidate;
+    }
+  }
 
   const sanitized = plainText(rawText)
     .replace(/\[\+?\s*\d+\s*(?:chars?|characters?)\s*\]/gi, '')
@@ -69,55 +72,27 @@ function cleanArticleText(article) {
   return paragraphs;
 }
 
-function shortStorySummary(article, paragraphs) {
+function cleanLeadDeck(article, paragraphs) {
   if (!article) return '';
   const excerpt = storyExcerpt({ summary: article.summary, description: article.description });
   const clean = value => (value || '').replace(/\s*(?:\[\s*\.{3}\s*\]|…|\.{3})\s*$/, '').trim();
-  const source = [excerpt, ...paragraphs].map(clean).find(text =>
-    text && text !== article.headline && !/^posted by .+\bpoints?\b/i.test(text)
+  const source = [excerpt, paragraphs[0]].map(clean).find(
+    text => text && text !== article.headline && !/^posted by .+\bpoints?\b/i.test(text)
   );
   if (!source) return '';
-
-  const sentences = source.match(/[^.!?]+[.!?]+(?=\s|$)|.+$/g) || [source];
-  const words = sentences.slice(0, 2).join(' ').trim().split(/\s+/);
-  return words.length > 52 ? words.slice(0, 52).join(' ') + '…' : words.join(' ');
-}
-
-function fullStoryParagraphs(article) {
-  if (!article) return [];
-  const wordsOf = value => (plainText(value).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
-  const summary = shortStorySummary(article, cleanArticleText(article));
-  const previews = [article.headline, article.summary, article.description, summary].map(value => wordsOf(value).join(' '));
-  const summaryWords = wordsOf(summary);
-  for (const candidate of [article.detailed_description, article.content]) {
-    const paragraphs = cleanArticleText({ detailed_description: candidate });
-    const words = wordsOf(paragraphs.join(' '));
-    const body = words.join(' ');
-    if (words.length < 15 || previews.some(preview => preview && (preview.includes(body) ||
-      (body.startsWith(preview + ' ') && words.length - preview.split(' ').length < 8)))) continue;
-
-    if (!summaryWords.length || !body.startsWith(summaryWords.join(' ') + ' ')) return paragraphs;
-    let remaining = summaryWords.length;
-    return paragraphs.flatMap(paragraph => {
-      if (!remaining) return [paragraph];
-      const matches = [...paragraph.matchAll(/[\p{L}\p{N}]+/gu)];
-      if (remaining >= matches.length) {
-        remaining -= matches.length;
-        return [];
-      }
-      const continuation = paragraph.slice(matches[remaining].index);
-      remaining = 0;
-      return [continuation];
-    });
+  const sentences = source.match(/[^.!?]+[.!?]+(?=\s|$)/g);
+  if (sentences && sentences.length > 0) {
+    const two = sentences.slice(0, 2).join(' ').trim();
+    return two.length <= 260 ? two : sentences[0].trim();
   }
-  return [];
+  return source;
 }
 
 function ListenButton({ text }) {
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const session = useRef(null);
-  const speech = window.speechSynthesis;
+  const speech = typeof window !== 'undefined' ? window.speechSynthesis : null;
 
   useEffect(() => () => {
     if (!session.current) return;
@@ -125,7 +100,7 @@ function ListenButton({ text }) {
     speech?.cancel();
   }, [speech]);
 
-  if (!speech || !window.SpeechSynthesisUtterance) return null;
+  if (!speech || typeof window.SpeechSynthesisUtterance === 'undefined') return null;
 
   function toggle() {
     if (session.current) {
@@ -168,10 +143,11 @@ function ListenButton({ text }) {
 
   return (
     <>
-      <button type="button" className="outline-button reader-full-story" onClick={toggle}>
-        {playing ? <VolumeX size={16} /> : <Volume2 size={16} />} {playing ? 'Stop listening' : 'Listen'}
+      <button type="button" className="reader-listen-btn" onClick={toggle} aria-pressed={playing}>
+        {playing ? <VolumeX size={15} /> : <Volume2 size={15} />}
+        <span>{playing ? 'Stop audio' : 'Listen'}</span>
       </button>
-      {failed && <span role="status" className="reader-audio-status">Audio couldn’t play. Try again.</span>}
+      {failed && <span role="status" className="reader-audio-status">Audio unavailable.</span>}
     </>
   );
 }
@@ -188,23 +164,24 @@ function ArticleReader({ title, id, initialArticle }) {
   const [loading, setLoading] = useState(!initialArticle && !!(title || id));
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [fullStoryOpen, setFullStoryOpen] = useState(false);
   const [loadingStory, setLoadingStory] = useState(false);
+  const [size, setSize] = useState('regular');
   const [progress, setProgress] = useState(0);
   const { recordRead } = useReader();
   const marked = useRef(false);
   const { stories: current, loading: currentLoading } = useNews(article ? 'feed?limit=24' : null);
+
   const paragraphs = useMemo(() => cleanArticleText(article), [article]);
-  const fullStory = useMemo(() => fullStoryParagraphs(article), [article]);
-  const summary = shortStorySummary(article, paragraphs);
+  const deck = useMemo(() => cleanLeadDeck(article, paragraphs), [article, paragraphs]);
   const key = article && storyKey(article);
 
   useEffect(() => {
-    if (article) setPageMetadata(article.headline, summary || article.headline, storyImages(article)[0], 'article');
-  }, [article, summary]);
+    if (article) setPageMetadata(article.headline, deck || article.headline, storyImages(article)[0], 'article');
+  }, [article, deck]);
 
   useEffect(() => {
-    if ((!title && !id) || (initialArticle && (!id || fullStoryParagraphs(initialArticle).length))) return;
+    const hasRichBody = initialArticle?.detailed_description && initialArticle.detailed_description.trim().length > 240;
+    if ((!title && !id) || (initialArticle && (!id || hasRichBody))) return;
     const request = new AbortController();
     const config = { signal: request.signal, timeout: 45000 };
     setLoadingStory(true);
@@ -217,14 +194,16 @@ function ArticleReader({ title, id, initialArticle }) {
             return;
           }
         }
-        const stories = await newsData('feed?limit=80', config);
-        const normalized = title?.trim().toLowerCase();
-        setArticle(
-          stories.find(story => story.headline?.trim().toLowerCase() === normalized) ||
-            (normalized && stories.find(story => story.headline?.toLowerCase().includes(normalized.slice(0, 30))))
-        );
+        if (!initialArticle) {
+          const stories = await newsData('feed?limit=80', config);
+          const normalized = title?.trim().toLowerCase();
+          setArticle(
+            stories.find(story => story.headline?.trim().toLowerCase() === normalized) ||
+              (normalized && stories.find(story => story.headline?.toLowerCase().includes(normalized.slice(0, 30))))
+          );
+        }
       } catch {
-        if (!request.signal.aborted) setError(true);
+        if (!request.signal.aborted && !initialArticle) setError(true);
       } finally {
         if (!request.signal.aborted) {
           setLoading(false);
@@ -257,13 +236,24 @@ function ArticleReader({ title, id, initialArticle }) {
   if (!article) {
     return (
       <NewsLayout>
-        <header className="page-heading"><h1>Article</h1></header>
-        <FeedStatus loading={loading} error={error} empty="This article could not be found." retry={error ? () => {
-          setError(false);
-          setLoading(true);
-          setAttempt(value => value + 1);
-        } : undefined} />
-        {!loading && <Link className="text-link" to="/latest">Browse latest news <ArrowRight size={15} /></Link>}
+        {loading ? (
+          <ArticleDetailSkeleton />
+        ) : (
+          <>
+            <header className="page-heading"><h1>Article</h1></header>
+            <FeedStatus
+              loading={false}
+              error={error}
+              empty="This article could not be found."
+              retry={error ? () => {
+                setError(false);
+                setLoading(true);
+                setAttempt(value => value + 1);
+              } : undefined}
+            />
+            <Link className="text-link" to="/latest">Browse latest news <ArrowRight size={15} /></Link>
+          </>
+        )}
       </NewsLayout>
     );
   }
@@ -273,6 +263,7 @@ function ArticleReader({ title, id, initialArticle }) {
     ...latest.filter(story => categoryLabel(story) === categoryLabel(article)),
     ...latest.filter(story => categoryLabel(story) !== categoryLabel(article)),
   ];
+  const sidebarStories = related.slice(0, 5);
   const index = current.findIndex(story => storyKey(story) === key);
   const previous = index > 0 ? current[index - 1] : index === -1 ? latest[0] : null;
   const next = index >= 0 ? current[index + 1] : latest[1];
@@ -280,88 +271,173 @@ function ArticleReader({ title, id, initialArticle }) {
   const articleUrl = new URL(storyPath(article), window.location.origin).href;
   const catId = categoryId(article);
 
+  // Only trim the deck from bodyParagraphs if there are additional paragraphs beyond it
+  const bodyParagraphs =
+    deck && paragraphs.length > 1 && paragraphs[0].trim().startsWith(deck.trim())
+      ? paragraphs.slice(1)
+      : paragraphs;
+
+  const extraImages = storyImages(article).slice(1);
+
   return (
     <NewsLayout className="article-layout">
       <div className="reading-progress-track" aria-hidden="true">
         <div className="reading-progress-bar" style={{ width: progress + '%' }} />
       </div>
 
-      <header className="reader-heading">
-        <div className="reader-breadcrumb">
-          <Link to="/"><ArrowLeft size={15} /> Back to Home</Link>
-          {catId ? (
-            <Link className="category-pill subtle" to={'/category/' + catId}>{categoryLabel(article)}</Link>
-          ) : (
-            <span className="category-pill subtle">{categoryLabel(article)}</span>
+      <div className="reader-layout-grid">
+        <article className="reader-main-card">
+          <header className="reader-heading">
+            <div className="reader-breadcrumb">
+              <Link to="/"><ArrowLeft size={15} /> Back to Home</Link>
+              {catId ? (
+                <Link className="category-pill subtle" to={'/category/' + catId}>{categoryLabel(article)}</Link>
+              ) : (
+                <span className="category-pill subtle">{categoryLabel(article)}</span>
+              )}
+            </div>
+
+            <h1>{article.headline}</h1>
+
+            {deck && <p className="reader-deck">{deck}</p>}
+
+            <div className="reader-byline">
+              <StoryMeta article={article} minutes={minutes} />
+              <div className="reader-share">
+                <ListenButton text={[article.headline, deck, ...bodyParagraphs].filter(Boolean).join(' ')} />
+                <StoryActions article={article} />
+                <a
+                  className="reader-share-link"
+                  href={'mailto:?subject=' + encodeURIComponent(article.headline) + '&body=' + encodeURIComponent(articleUrl)}
+                >
+                  Email
+                </a>
+                <a
+                  className="reader-share-link"
+                  href={'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(articleUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  LinkedIn
+                </a>
+              </div>
+            </div>
+          </header>
+
+          {storyImages(article).length > 0 && (
+            <figure className="reader-cover">
+              <StoryImage article={article} eager />
+              {(article.image_credit || article.source) && (
+                <figcaption>{article.image_credit || article.source}</figcaption>
+              )}
+            </figure>
           )}
-        </div>
-        <h1>{article.headline}</h1>
-        <section className="reader-summary" aria-labelledby="reader-summary-heading">
-          <h2 id="reader-summary-heading">{summary ? 'In brief' : 'From the headline'}</h2>
-          <p>{summary || article.headline}</p>
-          <div className="reader-story-actions">
-            <button type="button" className="outline-button reader-full-story" aria-controls="full-story"
-              aria-expanded={fullStoryOpen} onClick={() => setFullStoryOpen(open => !open)}>
-              {fullStoryOpen ? 'Hide full story' : 'Read full story'}
-            </button>
-            <ListenButton text={[summary || article.headline, ...(fullStoryOpen ? fullStory : [])].join(' ')} />
+
+          <div className="reader-toolbar">
+            <span className="reader-toolbar-label">Full Story</span>
+            <div className="reader-size-group" role="group" aria-label="Text size">
+              {[['small', 'A−'], ['regular', 'A'], ['large', 'A+']].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-label={value + ' text'}
+                  aria-pressed={size === value}
+                  onClick={() => setSize(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-          {fullStoryOpen && (
-            <div className="reader-full-content" id="full-story" aria-live="polite">
-              {fullStory.length ? fullStory.map((paragraph, index) => <p key={index}>{paragraph}</p>)
-                : <p>{loadingStory ? 'Loading the full story…' : 'The full text is unavailable for this story.'}</p>}
+
+          <div className={'reader-prose reader-' + size}>
+            {loadingStory && bodyParagraphs.length <= 1 && (
+              <div className="reader-loading-lines" role="status" aria-label="Loading complete story">
+                <div className="skeleton-block" />
+                <div className="skeleton-block" />
+                <div className="skeleton-block short" />
+              </div>
+            )}
+            {bodyParagraphs.length > 0 ? (
+              bodyParagraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)
+            ) : (
+              !loadingStory && <p>{deck || article.headline}</p>
+            )}
+          </div>
+
+          {extraImages.length > 0 && (
+            <div className="reader-extra-images">
+              {extraImages.map((src, i) => (
+                <figure className="reader-inline-figure" key={src + i}>
+                  <img src={src} alt={article.image_alt || ''} loading="lazy" />
+                </figure>
+              ))}
             </div>
           )}
-        </section>
-        <div className="reader-byline">
-          <StoryMeta article={article} minutes={minutes} />
-          <div className="reader-share">
-            <StoryActions article={article} />
-            <a
-              className="text-link"
-              href={'mailto:?subject=' + encodeURIComponent(article.headline) + '&body=' + encodeURIComponent(articleUrl)}
-            >
-              Email
-            </a>
-            <a
-              className="text-link"
-              href={'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(articleUrl)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              LinkedIn
-            </a>
-          </div>
-        </div>
-      </header>
 
-      {storyImages(article).length > 0 && (
-        <figure className="reader-cover">
-          <StoryImage article={article} eager />
-          {(article.image_credit || article.source) && (
-            <figcaption>{article.image_credit || article.source}</figcaption>
+          {article.source && (
+            <div className="reader-attribution">
+              <span>Published by <strong>{article.source}</strong></span>
+              {article.date && <span>{article.date}</span>}
+            </div>
           )}
-        </figure>
-      )}
 
-      <article className="reader-article-body">
-        {(previous || next) && (
-          <nav className="reader-neighbors" aria-label="Adjacent articles">
-            {previous && (
-              <StoryLink article={previous}>
-                <span><ArrowLeft size={14} /> Previous</span>
-                {previous.headline}
-              </StoryLink>
+          {(previous || next) && (
+            <nav className="reader-neighbors" aria-label="Adjacent articles">
+              {previous && (
+                <StoryLink article={previous}>
+                  <span><ArrowLeft size={14} /> Previous Story</span>
+                  {previous.headline}
+                </StoryLink>
+              )}
+              {next && (
+                <StoryLink article={next}>
+                  <span>Next Story <ArrowRight size={14} /></span>
+                  {next.headline}
+                </StoryLink>
+              )}
+            </nav>
+          )}
+        </article>
+
+        <aside className="reader-sidebar" aria-labelledby="up-next-heading">
+          <div className="reader-sidebar-card">
+            <div className="reader-sidebar-head">
+              <h2 id="up-next-heading">Up Next</h2>
+              <Link to="/latest">View all</Link>
+            </div>
+            {sidebarStories.length > 0 ? (
+              <ul className="reader-sidebar-list">
+                {sidebarStories.map(item => {
+                  const itemCat = categoryId(item);
+                  return (
+                    <li className="reader-sidebar-item" key={storyKey(item)}>
+                      <StoryLink className="reader-sidebar-thumb" article={item} aria-label={item.headline}>
+                        <StoryImage article={item} />
+                      </StoryLink>
+                      <div className="reader-sidebar-copy">
+                        <div className="reader-sidebar-meta">
+                          {itemCat ? (
+                            <Link to={'/category/' + itemCat}>{categoryLabel(item)}</Link>
+                          ) : (
+                            <span>{categoryLabel(item)}</span>
+                          )}
+                          <span>· {readMinutes(item)} min</span>
+                        </div>
+                        <h3>
+                          <StoryLink article={item}>{item.headline}</StoryLink>
+                        </h3>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <FeedStatus loading={currentLoading} />
             )}
-            {next && (
-              <StoryLink article={next}>
-                <span>Next <ArrowRight size={14} /></span>
-                {next.headline}
-              </StoryLink>
-            )}
-          </nav>
-        )}
-      </article>
+          </div>
+        </aside>
+      </div>
 
       <section className="reader-related">
         <SectionHeading title="Related News" />

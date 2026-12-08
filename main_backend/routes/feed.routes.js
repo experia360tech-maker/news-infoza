@@ -73,7 +73,6 @@ router.get("/feed", async (req, res) => {
           { image_link: imageUrl },
           { image_links: imageUrl },
           { description: /<img\b/i },
-          { detailed_description: /<img\b/i },
         ],
       }];
     }
@@ -88,10 +87,11 @@ router.get("/feed", async (req, res) => {
     }
 
     const articles = await Article.find(query)
+      .select("-detailed_description -comments")
       .sort({ _id: -1 })
       .skip(skip)
       .limit(limit)
-      .populate('comments.user', 'name avatar');
+      .lean();
 
     res.json({ success: true, data: articles });
   } catch (error) {
@@ -138,13 +138,18 @@ router.get("/trending", async (req, res) => {
       }
     }
 
-    let articles = await Article.find(query).sort({ _id: -1 }).limit(limit).populate('comments.user', 'name avatar');
+    let articles = await Article.find(query)
+      .select("-detailed_description -comments")
+      .sort({ _id: -1 })
+      .limit(limit)
+      .lean();
 
     if (articles.length === 0) {
       articles = await Article.find({ image_link: { $regex: /^http/ } })
+        .select("-detailed_description -comments")
         .sort({ _id: -1 })
         .limit(limit)
-        .populate('comments.user', 'name avatar');
+        .lean();
     }
 
     res.json({ success: true, data: articles });
@@ -203,17 +208,80 @@ function structuredArticleBody(html) {
   return "";
 }
 
-async function timesOfIndiaContent(article) {
-  const url = URL.canParse(article.link) ? new URL(article.link) : null;
-  if (url?.origin !== "https://timesofindia.indiatimes.com" ||
-      !/\/articleshow\/\d+\.cms$/.test(url.pathname)) return {};
+function isPublicHttpUrl(raw) {
+  if (!URL.canParse(raw)) return null;
+  const url = new URL(raw);
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  const host = url.hostname.toLowerCase();
+  if (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".local") ||
+    host === "::1" ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^172\.(?:1[6-9]|2\d|3[0-1])\./.test(host) ||
+    /^0\./.test(host)
+  ) {
+    return null;
+  }
+  return url;
+}
+
+function decodeBasicEntities(text) {
+  return String(text || "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function articleTagParagraphs(html) {
+  const scopeMatch = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(html) || /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(html);
+  const scope = (scopeMatch ? scopeMatch[1] : html)
+    .replace(/<(script|style|aside|nav|header|footer|figure|figcaption|form|button|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+
+  const skipPattern = /^(?:subscribe|sign up|read more|related|copyright|all rights reserved|follow us|advertisement|cookie)/i;
+  const paragraphs = [];
+  const seen = new Set();
+
+  for (const [, inner] of scope.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)) {
+    const clean = decodeBasicEntities(inner.replace(/<[^>]*>/g, " "));
+    if (clean.length < 45 || skipPattern.test(clean)) continue;
+    const key = clean.toLowerCase().slice(0, 80);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    paragraphs.push(clean);
+  }
+  return paragraphs.join("\n\n");
+}
+
+async function fetchPublisherContent(article) {
+  const url = isPublicHttpUrl(article.link);
+  if (!url) return {};
 
   try {
-    const response = await fetch(url.origin + url.pathname, {
-      redirect: "error",
-      signal: AbortSignal.timeout(5000),
+    const response = await fetch(url.href, {
+      redirect: "follow",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; InfrozaReader/1.0)",
+        "Accept": "text/html,application/xhtml+xml",
+      },
+      signal: AbortSignal.timeout(5500),
     });
     if (!response.ok || !response.body) return {};
+    const finalUrl = isPublicHttpUrl(response.url || url.href);
+    if (!finalUrl) return {};
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) return {};
+
     const stream = response.body.getReader();
     const decoder = new TextDecoder();
     let html = "";
@@ -231,7 +299,7 @@ async function timesOfIndiaContent(article) {
     for (const [tag] of html.matchAll(/<meta\b(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi)) {
       if (!/\b(?:name|property)\s*=\s*["'](?:description|og:description)["']/i.test(tag)) continue;
       const content = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-      const preview = (content?.[1] || content?.[2] || "").trim();
+      const preview = decodeBasicEntities(content?.[1] || content?.[2] || "");
       if (preview.length >= 40 && preview !== article.headline) {
         result.summary = preview.slice(0, 1000);
         break;
@@ -239,14 +307,14 @@ async function timesOfIndiaContent(article) {
     }
     if (!/["']isAccessibleForFree["']\s*:\s*(?:false\b|["']false["'])/i.test(html)) {
       const previews = [article.headline, article.summary, article.description, result.summary].map(storyWords);
-      const body = [structuredArticleBody(html), visibleArticleBody(html)]
+      const body = [structuredArticleBody(html), visibleArticleBody(html), articleTagParagraphs(html)]
         .filter(value => hasMoreStoryText(value, previews))
         .sort((a, b) => b.length - a.length)[0];
       if (body) result.detailed_description = body;
     }
     return result;
   } catch {
-    // The stored headline is still available when the publisher cannot be reached.
+    // The stored headline/summary is still available when the publisher cannot be reached.
   }
   return {};
 }
@@ -261,7 +329,7 @@ router.get("/article/:id", async (req, res) => {
     const hasBody = hasMoreStoryText(data.detailed_description, descriptions);
     const hasPreview = hasBody || [data.summary, data.description].some(text => clean(text) && clean(text) !== clean(data.headline));
     if (!hasBody) {
-      const published = await timesOfIndiaContent(data);
+      const published = await fetchPublisherContent(data);
       const updates = {};
       if (!hasPreview && published.summary) updates.summary = published.summary;
       if (hasMoreStoryText(published.detailed_description, descriptions)) {
