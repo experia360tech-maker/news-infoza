@@ -12,7 +12,7 @@ function readStorage(key, fallback) {
   }
 }
 
-export function ReaderProvider({ children }) {
+export function ReaderProvider({ children, theme = 'light', toggleTheme }) {
   const [user, setUser] = useState(() => readStorage('reader', null));
   const [guest, setGuest] = useState(() => readStorage('bookmarks', []));
   const [reads, setReads] = useState(() => readStorage('reads', {}));
@@ -59,7 +59,7 @@ export function ReaderProvider({ children }) {
     });
   }
 
-  return <ReaderContext.Provider value={{ user, updateReader, bookmarks, toggleBookmark, reads, recordRead }}>
+  return <ReaderContext.Provider value={{ user, updateReader, bookmarks, toggleBookmark, reads, recordRead, theme, toggleTheme }}>
     {children}
   </ReaderContext.Provider>;
 }

@@ -34,7 +34,7 @@ export default function App() {
   const toggleTheme = () => setTheme((t) => (t === "light" ? "dark" : "light"));
 
   return (
-    <ReaderProvider>
+    <ReaderProvider theme={theme} toggleTheme={toggleTheme}>
       <ScrollToTop />
       <Routes>
         <Route

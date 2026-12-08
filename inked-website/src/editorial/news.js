@@ -23,6 +23,14 @@ export function categoryLabel(article) {
   return article.category || categories[index]?.[1] || article.source || 'News';
 }
 
+export function categoryId(article) {
+  const raw = String(article.category || '').trim().toLowerCase();
+  const byCat = categories.find(([id, label]) => id === raw || label.toLowerCase() === raw);
+  if (byCat) return byCat[0];
+  const index = sourceGroups.findIndex(group => group.includes(article.source?.toLowerCase()));
+  return categories[index]?.[0] || null;
+}
+
 export const storyKey = article => article.link || article.headline;
 export const storyPath = article => {
   const title = encodeURIComponent(article.headline);
