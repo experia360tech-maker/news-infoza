@@ -28,6 +28,7 @@ const CATEGORY_MAP = {
     "Seeking Alpha",
     "actionforex",
     "mainstreet",
+     "Reuters",
   ],
   entertainment: ["dailymail", "Metro", "Mail", "Entertainment"],
   world: [
@@ -38,6 +39,7 @@ const CATEGORY_MAP = {
     "BBC",
     "BBC News - Middle East",
     "latimes",
+      "The Hindu",
   ],
   sports: [
     "Sporting News",
@@ -59,12 +61,26 @@ router.get("/feed", async (req, res) => {
     const category = req.query.category?.toLowerCase();
     const skip = (page - 1) * limit;
 
-    let query = {};
-    if (category && CATEGORY_MAP[category]) {
-      query.source = { $in: CATEGORY_MAP[category] };
-    } else if (category && category !== "all") {
-      query.source = { $regex: new RegExp(category, "i") };
-    }
+  const escapeRegex = value =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+let query = {};
+
+if (category && CATEGORY_MAP[category]) {
+  const sourceConditions = CATEGORY_MAP[category].map(source => ({
+    source: new RegExp(`^${escapeRegex(source)}$`, "i")
+  }));
+
+  query.$or = [
+    { category: new RegExp(`^${escapeRegex(category)}$`, "i") },
+    ...sourceConditions
+  ];
+} else if (category && category !== "all") {
+  query.category = new RegExp(
+    `^${escapeRegex(category)}$`,
+    "i"
+  );
+}
 
     if (req.query.withImages === "true") {
       const imageUrl = /^https?:\/\/[^/\s]+/i;
