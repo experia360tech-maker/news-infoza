@@ -43,7 +43,7 @@ export function AuthPage({ register = false }) {
           {error && <p role="alert" className="form-error">{error}</p>}
           <button className="ink-button" disabled={busy}>{busy ? 'Please wait…' : title} <ArrowRight size={16} /></button>
         </form>
-        <p>{register ? 'Already a reader? ' : 'New to Inked News? '}
+        <p>{register ? 'Already a reader? ' : 'New to Infroza? '}
           <Link className="text-link" to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link>
         </p>
       </>}
@@ -126,7 +126,7 @@ export function BookmarksPage() {
 
 export function ContactPage() {
   return <NewsLayout>
-    <header className="page-heading"><p className="eyebrow">Inked News</p><h1>Contact us</h1><p>Reach the team that handles your request.</p></header>
+    <header className="page-heading"><p className="eyebrow">Infroza</p><h1>Contact us</h1><p>Reach the team that handles your request.</p></header>
     <div className="contact-grid">
       <section><h2>Editorial inquiries</h2><p>For questions about editorial standards or moderation.</p>
         <a className="text-link" href="mailto:moderation@newsontip.app"><Mail size={16} /> Email the editorial team</a></section>
