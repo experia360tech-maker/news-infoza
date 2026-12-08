@@ -14,7 +14,7 @@ import {
   DeviceEventEmitter,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   ChevronLeft,
   Heart,
@@ -34,13 +34,13 @@ import { useAuth } from '../../context/AuthContext';
 const { width, height } = Dimensions.get('window');
 
 const getRealSource = item => {
-  let src = item.source || 'NewsOnTip Wire';
+  let src = item.source || 'Inforza Wire';
   if (src.length <= 3 || src.toLowerCase() === 'in') {
     const parts = item.headline ? item.headline.split(' - ') : [];
     if (parts.length > 1) {
       src = parts[parts.length - 1].trim();
     } else {
-      src = 'NewsOnTip Wire';
+      src = 'Inforza Wire';
     }
   }
   return src;
@@ -158,7 +158,7 @@ const ArticleDetailScreen = ({ route, navigation }) => {
     try {
       await NativeShare.share({
         title: article.headline,
-        message: `${article.headline}\n\nRead more on NewsOnTip: ${
+        message: `${article.headline}\n\nRead more on Inforza: ${
           article.link || 'https://inkedfact.online'
         }`,
       });

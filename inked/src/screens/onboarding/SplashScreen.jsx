@@ -54,7 +54,7 @@ const SplashScreen = ({ navigation }) => {
           { opacity: logoOpacity, transform: [{ scale: logoScale }] },
         ]}
       >
-        <Text style={styles.logoText}>newsontip.</Text>
+        <Text style={styles.logoText}>Inforza</Text>
       </Animated.View>
     </Animated.View>
   );

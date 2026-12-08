@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useSearchParams } from "react-router-dom";
 import Home from "./pages/Home";
 import Writers from "./pages/Writers";
 import HowItWorks from "./pages/HowItWorks";
@@ -13,6 +13,13 @@ import Category from "./pages/Category";
 import ScrollToTop from "./components/ScrollToTop";
 import AdminDashboard from "./pages/AdminDashboard";
 import { Agentation } from "agentation";
+import { ReaderProvider } from "./editorial/ReaderContext";
+import { AuthPage, ProfilePage, BookmarksPage, ContactPage } from "./pages/ReaderPages";
+
+function FrontPage() {
+  const [params] = useSearchParams();
+  return params.has('q') ? <Category mode="search" /> : <Home />;
+}
 
 export default function App() {
   const [theme, setTheme] = useState(() => {
@@ -27,24 +34,24 @@ export default function App() {
   const toggleTheme = () => setTheme((t) => (t === "light" ? "dark" : "light"));
 
   return (
-    <>
+    <ReaderProvider>
       <ScrollToTop />
       <Routes>
         <Route
           path="/"
-          element={<Home theme={theme} toggleTheme={toggleTheme} />}
+          element={<FrontPage />}
         />
         <Route
           path="/category/:id"
-          element={<Category theme={theme} toggleTheme={toggleTheme} />}
+          element={<Category />}
         />
         <Route
           path="/article"
-          element={<ArticleDetail theme={theme} toggleTheme={toggleTheme} />}
+          element={<ArticleDetail />}
         />
         <Route
           path="/article/:title"
-          element={<ArticleDetail theme={theme} toggleTheme={toggleTheme} />}
+          element={<ArticleDetail />}
         />
         <Route
           path="/writers"
@@ -76,9 +83,18 @@ export default function App() {
           path="/legal/takedown"
           element={<LegalTakedown theme={theme} toggleTheme={toggleTheme} />}
         />
+        <Route path="/latest" element={<Category mode="latest" />} />
+        <Route path="/trending" element={<Category mode="trending" />} />
+        <Route path="/search" element={<Category mode="search" />} />
+        <Route path="/about" element={<HowItWorks theme={theme} toggleTheme={toggleTheme} />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/bookmarks" element={<BookmarksPage />} />
+        <Route path="/login" element={<AuthPage key="login" />} />
+        <Route path="/register" element={<AuthPage key="register" register />} />
         <Route path="/admin" element={<AdminDashboard theme={theme} />} />
       </Routes>
       {import.meta.env.DEV && <Agentation />}
-    </>
+    </ReaderProvider>
   );
 }

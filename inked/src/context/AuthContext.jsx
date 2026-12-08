@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { DeviceEventEmitter } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
+import Constants from 'expo-constants';
 import {
   GoogleAuthProvider,
   signInWithCredential,
@@ -9,10 +9,19 @@ import {
   onAuthStateChanged,
 } from 'firebase/auth';
 import { auth } from '../config/firebase';
-import { MAIN_BACKEND_URL } from '../config/api';
-import { getFCMToken, setupFCMListeners } from '../services/fcmService';
-import notifee, { AndroidImportance, AndroidStyle } from '@notifee/react-native';
+import { MAIN_BACKEND_URL, safeFetch } from '../config/api';
 import io from 'socket.io-client';
+
+const isExpoGo = Constants.executionEnvironment === 'storeClient';
+const { GoogleSignin, statusCodes } = isExpoGo
+  ? {}
+  : require('@react-native-google-signin/google-signin');
+const { getFCMToken, setupFCMListeners } = isExpoGo
+  ? {}
+  : require('../services/fcmService');
+const { default: notifee, AndroidImportance, AndroidStyle } = isExpoGo
+  ? {}
+  : require('@notifee/react-native');
 
 const AuthContext = createContext();
 
@@ -20,7 +29,7 @@ const STORAGE_KEY = '@inked_user_session';
 const SAVED_LOCAL_KEY = '@inked_guest_saved_articles';
 
 // Configure Google Sign-In with Web Client ID from Firebase
-GoogleSignin.configure({
+GoogleSignin?.configure({
   webClientId: '863696557178-49b2c1o8nf79oo2b0r7uqb9319l0sves.apps.googleusercontent.com',
   offlineAccess: true,
 });
@@ -29,12 +38,13 @@ GoogleSignin.configure({
  * Display a local notification (works even when app is open)
  */
 async function showLocalNotification(title, body) {
+  if (!notifee) return;
   try {
     await notifee.requestPermission(); // Ensure we have permission
 
     const channelId = await notifee.createChannel({
       id: 'newsontip_default',
-      name: 'NewsOnTip Alerts',
+      name: 'Inforza Alerts',
       importance: AndroidImportance.HIGH,
       sound: 'default',
     });
@@ -151,7 +161,7 @@ export const AuthProvider = ({ children }) => {
         preferredTopics: googleUser.preferredTopics || ['Technology', 'Space & Science', 'Business & Markets'],
       };
 
-      const res = await fetch(`${MAIN_BACKEND_URL}/api/auth/google`, {
+      const res = await safeFetch(`/api/auth/google`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -209,8 +219,8 @@ export const AuthProvider = ({ children }) => {
         // Setup FCM for the cached user (only once)
         if (parsed?.id && !fcmInitialized.current) {
           fcmInitialized.current = true;
-          getFCMToken(parsed.id);
-          setupFCMListeners(parsed.id);
+          getFCMToken?.(parsed.id);
+          setupFCMListeners?.(parsed.id);
         }
       }
     });
@@ -221,8 +231,8 @@ export const AuthProvider = ({ children }) => {
         const syncedUser = await syncWithBackend(firebaseUser);
         if (syncedUser?.id && !fcmInitialized.current) {
           fcmInitialized.current = true;
-          getFCMToken(syncedUser.id);
-          setupFCMListeners(syncedUser.id);
+          getFCMToken?.(syncedUser.id);
+          setupFCMListeners?.(syncedUser.id);
         }
       } else if (!user) {
         const guestSaved = await AsyncStorage.getItem(SAVED_LOCAL_KEY);
@@ -239,11 +249,32 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
+  const loginWithPassword = async (email, password) => {
+    const response = await safeFetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success || !result.data?.id) {
+      throw new Error(response.status === 401 ? 'Invalid email or password.' : 'Could not sign in. Please try again.');
+    }
+
+    const account = result.data;
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(account));
+    setUser(account);
+    setSavedArticles(account.savedArticles || []);
+    setLikedArticles(account.likedArticles || []);
+    return account;
+  };
+
   // One-Tap Native Google / Gmail Sign-In
   const loginWithGoogle = async (manualUser = null) => {
     if (manualUser && manualUser.email) {
       return await syncWithBackend(manualUser);
     }
+
+    if (!GoogleSignin) throw new Error('Google sign-in requires an Inforza development build. You can browse as a guest in Expo Go.');
 
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
@@ -285,7 +316,7 @@ export const AuthProvider = ({ children }) => {
         const firstName = (synced?.name || email.split('@')[0]).split(' ')[0];
         showLocalNotification(
           `Welcome back, ${firstName}! 👋`,
-          "You're signed in to NewsOnTip. Stay ahead with today's top stories."
+          "You're signed in to Inforza. Stay ahead with today's top stories."
         );
         return { success: true, user: synced };
       }
@@ -308,7 +339,7 @@ export const AuthProvider = ({ children }) => {
   // Sign out from both Firebase and Google Play Services
   const logout = async () => {
     try {
-      await GoogleSignin.signOut();
+      await GoogleSignin?.signOut();
     } catch (e) {
       console.log('Google SignOut error:', e);
     }
@@ -351,7 +382,7 @@ export const AuthProvider = ({ children }) => {
 
     if (user && userId) {
       try {
-        await fetch(`${MAIN_BACKEND_URL}/api/user/bookmarks`, {
+        await safeFetch(`/api/user/bookmarks`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ userId: userId, article }),
@@ -409,7 +440,7 @@ export const AuthProvider = ({ children }) => {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
 
       if (user.id) {
-        fetch(`${MAIN_BACKEND_URL}/api/user/topics`, {
+        safeFetch(`/api/user/topics`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ userId: user.id, topics }),
@@ -447,6 +478,7 @@ export const AuthProvider = ({ children }) => {
         savedArticles,
         likedArticles,
         loginWithGoogle,
+        loginWithPassword,
         logout,
         toggleBookmark,
         toggleLike,

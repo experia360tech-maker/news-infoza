@@ -4,8 +4,9 @@ import Footer from '../../components/Footer'
 
 function LegalLayout({ title, eyebrow, children, theme, toggleTheme }) {
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <div className="legacy-editorial" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
       <Masthead theme={theme} toggleTheme={toggleTheme} />
+      <main id="main-content">
       <div style={{ borderBottom: '1px solid var(--rule-gray)' }}>
         <div className="container" style={{ padding: '2.5rem 1.5rem' }}>
           <p className="eyebrow" style={{ marginBottom: '0.5rem' }}>{eyebrow}</p>
@@ -18,6 +19,7 @@ function LegalLayout({ title, eyebrow, children, theme, toggleTheme }) {
           {children}
         </div>
       </div>
+      </main>
       <Footer />
     </div>
   )
