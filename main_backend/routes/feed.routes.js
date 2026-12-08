@@ -28,6 +28,7 @@ const CATEGORY_MAP = {
     "Seeking Alpha",
     "actionforex",
     "mainstreet",
+    "Loksatta - Business",
   ],
   entertainment: ["dailymail", "Metro", "Mail", "Entertainment"],
   world: [
@@ -46,10 +47,19 @@ const CATEGORY_MAP = {
     "Yahoo Sports",
     "Complete Sports Nigeria",
     "Essentially Sports",
+    "Loksatta - Sports", "Sakal - Sports"
   ],
   health: ["News-Medical", "Medical Xpress", "health matters"],
   lifestyle: ["lifestyle", "LIFESTYLE"],
 };
+
+
+// mr → only Marathi. Anything else → English (also old articles with no language field,
+// so you don't need to migrate the 750 existing ones).
+const languageFilter = (req) =>
+  req.query.language === "mr"
+    ? { language: "mr" }
+    : { language: { $ne: "mr" } };
 
 // ── GET /api/feed ──────────────────────────────────────────────────────────
 router.get("/feed", async (req, res) => {
@@ -59,7 +69,8 @@ router.get("/feed", async (req, res) => {
     const category = req.query.category?.toLowerCase();
     const skip = (page - 1) * limit;
 
-    let query = {};
+    // let query = {};
+    let query = languageFilter(req);
     if (category && CATEGORY_MAP[category]) {
       query.source = { $in: CATEGORY_MAP[category] };
     } else if (category && category !== "all") {
@@ -91,6 +102,7 @@ router.get("/feed", async (req, res) => {
 });
 
 // ── GET /api/trending ──────────────────────────────────────────────────────
+// ── GET /api/trending ──────────────────────────────────────────────────────
 router.get("/trending", async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 3;
@@ -108,8 +120,11 @@ router.get("/trending", async (req, res) => {
       "Google News India",
     ];
 
+    const lang = languageFilter(req);
+
     let query = {
       image_link: { $regex: /^http/ },
+      ...lang,
     };
 
     if (q) {
@@ -132,7 +147,7 @@ router.get("/trending", async (req, res) => {
     let articles = await Article.find(query).sort({ _id: -1 }).limit(limit).populate('comments.user', 'name avatar');
 
     if (articles.length === 0) {
-      articles = await Article.find({ image_link: { $regex: /^http/ } })
+      articles = await Article.find({ image_link: { $regex: /^http/ }, ...lang })
         .sort({ _id: -1 })
         .limit(limit)
         .populate('comments.user', 'name avatar');

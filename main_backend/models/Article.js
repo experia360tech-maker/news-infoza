@@ -8,6 +8,7 @@ const ArticleSchema = new mongoose.Schema({
   image_links: { type: [String], default: undefined },
   link: { type: String, unique: true, required: true },
   source: String,
+  language: { type: String, enum: ["en", "mr"], default: "en", index: true },
   date: String,
   time: String,
   likes: { type: Number, default: 0 },

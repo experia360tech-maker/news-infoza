@@ -75,6 +75,7 @@ def process_pending_articles():
         detailed_description = article.get('detailed_description', '')
         text_to_process = detailed_description if detailed_description else description
         link = article.get('link', '')
+        language = article.get('language', 'en')
         
         print(f"Processing: {headline}")
         
@@ -86,6 +87,7 @@ def process_pending_articles():
             "image_links": article.get('image_links', []),
             "link": link,
             "source": article.get('source'),
+            "language": language,
             "date": article.get('date'),
             "time": article.get('time'),
             "published": True
@@ -95,7 +97,7 @@ def process_pending_articles():
             try:
                 ai_result = generate_summary_and_moderation(settings, text_to_process, headline)
                 
-                # Log moderation
+                             # Log moderation
                 moderation_log.insert_one({
                     "article_headline": headline,
                     "verdict": ai_result["moderation_status"],
@@ -103,10 +105,10 @@ def process_pending_articles():
                     "timestamp": time.time(),
                     "on_demand": False
                 })
-                
+
                 if ai_result["moderation_status"] == "Clean":
-                    serving_article["description"] = ai_result["summary"]
-                    # Do not publish if it's flagged
+                    if language == "en":
+                        serving_article["description"] = ai_result["summary"]
                 else:
                     serving_article["published"] = False
                     print(" -> Flagged by AI, skipping publish.")
